@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-5">
+    <h2 class="mb-4">Daftar Properti</h2>
+    
+    <!-- Search and Filter Section -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="GET" id="filterForm">
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Budget Minimum</label>
+                        <input type="text" class="form-control budget-input" id="budget_min_display" placeholder="500.000.000">
+                        <input type="hidden" name="budget_min" id="budget_min" value="{{ request.args.get('budget_min', '') }}">
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Budget Maximum</label>
+                        <input type="text" class="form-control budget-input" id="budget_max_display" placeholder="1.000.000.000">
+                        <input type="hidden" name="budget_max" id="budget_max" value="{{ request.args.get('budget_max', '') }}">
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Kecamatan</label>
+                        <select class="form-select" name="kecamatan">
+                            <option value="">Semua</option>
+                            <option value="Prabumulih Barat" {% if request.args.get('kecamatan') == 'Prabumulih Barat' %}selected{% endif %}>Prabumulih Barat</option>
+                            <option value="Prabumulih Timur" {% if request.args.get('kecamatan') == 'Prabumulih Timur' %}selected{% endif %}>Prabumulih Timur</option>
+                            <option value="Prabumulih Selatan" {% if request.args.get('kecamatan') == 'Prabumulih Selatan' %}selected{% endif %}>Prabumulih Selatan</option>
+                            <option value="Prabumulih Utara" {% if request.args.get('kecamatan') == 'Prabumulih Utara' %}selected{% endif %}>Prabumulih Utara</option>
+                            <option value="Cambai" {% if request.args.get('kecamatan') == 'Cambai' %}selected{% endif %}>Cambai</option>
+                            <option value="Rambang Kapak Tengah" {% if request.args.get('kecamatan') == 'Rambang Kapak Tengah' %}selected{% endif %}>Rambang Kapak Tengah</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">&nbsp;</label>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-search"></i> Cari
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <script>
+    // Auto-format budget inputs with thousand separators
+    function formatNumber(num) {
+        return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    }
+    
+    function unformatNumber(str) {
+        return str.replace(/[^\d]/g, '');
+    }
+    
+    // Handle budget input formatting
+    document.querySelectorAll('.budget-input').forEach(input => {
+        // Set initial value from hidden input
+        const hiddenId = input.id.replace('_display', '');
+        const hiddenInput = document.getElementById(hiddenId);
+        if (hiddenInput.value) {
+            input.value = formatNumber(hiddenInput.value);
+        }
+        
+        input.addEventListener('input', function(e) {
+            let value = unformatNumber(e.target.value);
+            if (value && !isNaN(value)) {
+                e.target.value = formatNumber(value);
+                hiddenInput.value = value;
+            } else if (!value) {
+                hiddenInput.value = '';
+            }
+        });
+        
+        input.addEventListener('blur', function(e) {
+            let value = unformatNumber(e.target.value);
+            if (value && !isNaN(value)) {
+                e.target.value = formatNumber(value);
+            }
+        });
+    });
+    </script>
+    
+    <div class="row">
+        {% for property in properties %}
+        <div class="col-lg-4 col-md-6 mb-4">
+            <a href="{{ url_for('main.property_detail', property_id=property.id) }}" class="text-decoration-none">
+                <div class="card property-card h-100 border-0 shadow-sm" style="overflow: hidden; border-radius: 16px; background-color: #ffffff; transition: all 0.3s ease; cursor: pointer;">
+                    <div style="position: relative; overflow: hidden;">
+                        {% if property.image %}
+                        <img src="{{ url_for('static', filename='images/' + property.image) }}" class="card-img-top"
+                            style="height: 240px; object-fit: cover; transition: transform 0.3s ease;" alt="Property Image">
+                        {% else %}
+                        <div class="card-img-top d-flex align-items-center justify-content-center"
+                            style="height: 240px; background: linear-gradient(135deg, #f0f4e8 0%, #e8f5e9 100%);">
+                            <i class="fas fa-home fa-3x" style="color: #556B2F; opacity: 0.5;"></i>
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="card-body p-4" style="background-color: #ffffff;">
+                        <h5 class="card-title fw-bold mb-3" style="color: #2d3436; font-size: 1.15rem; line-height: 1.4;">
+                            {{ property.judul_properti or property.alamat or 'Judul tidak tersedia' }}
+                        </h5>
+                        <p class="card-text mb-3" style="color: #636e72; font-size: 0.95rem;">
+                            <i class="fas fa-map-marker-alt me-1" style="color: #556B2F;"></i>
+                            {{ property.kelurahan or 'Lokasi' }}{% if property.kecamatan %}, {{ property.kecamatan }}{% endif %}
+                        </p>
+                        
+                        <!-- Property Specifications -->
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <div class="d-flex align-items-center gap-2 p-2" style="background-color: #f8f9fa; border-radius: 8px;">
+                                    <i class="fas fa-bed" style="color: #556B2F; font-size: 1rem;"></i>
+                                    <div>
+                                        <small class="d-block text-muted" style="font-size: 0.75rem; line-height: 1;">Kamar Tidur</small>
+                                        <span class="fw-semibold" style="color: #2d3436; font-size: 0.9rem;">{{ property.kamar_tidur }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="d-flex align-items-center gap-2 p-2" style="background-color: #f8f9fa; border-radius: 8px;">
+                                    <i class="fas fa-bath" style="color: #556B2F; font-size: 1rem;"></i>
+                                    <div>
+                                        <small class="d-block text-muted" style="font-size: 0.75rem; line-height: 1;">Kamar Mandi</small>
+                                        <span class="fw-semibold" style="color: #2d3436; font-size: 0.9rem;">{{ property.kamar_mandi }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="d-flex align-items-center gap-2 p-2" style="background-color: #f8f9fa; border-radius: 8px;">
+                                    <i class="fas fa-ruler-combined" style="color: #556B2F; font-size: 1rem;"></i>
+                                    <div>
+                                        <small class="d-block text-muted" style="font-size: 0.75rem; line-height: 1;">Luas Tanah</small>
+                                        <span class="fw-semibold" style="color: #2d3436; font-size: 0.9rem;">{{ property.luas_tanah }}m²</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="d-flex align-items-center gap-2 p-2" style="background-color: #f8f9fa; border-radius: 8px;">
+                                    <i class="fas fa-home" style="color: #556B2F; font-size: 1rem;"></i>
+                                    <div>
+                                        <small class="d-block text-muted" style="font-size: 0.75rem; line-height: 1;">Luas Bangunan</small>
+                                        <span class="fw-semibold" style="color: #2d3436; font-size: 0.9rem;">{{ property.luas_bangunan }}m²</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        {% if property.harga %}
+                        <div class="border-top pt-3 mt-3">
+                            <p class="mb-1 small" style="color: #636e72;">Harga</p>
+                            <h4 class="fw-bold mb-0" style="color: #556B2F;">Rp {{ "{:,.0f}".format(property.harga) }}</h4>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+    
+    {% if not properties %}
+    <div class="text-center py-5">
+        <i class="fas fa-home fa-5x text-muted mb-3"></i>
+        <h4>Belum ada properti</h4>
+        <p>Silakan tambah data rumah melalui admin panel</p>
+        <a href="{{ url_for('admin.admin_panel') }}" class="btn btn-primary">Admin Panel</a>
+    </div>
+    {% endif %}
+    
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <div class="d-flex justify-content-center align-items-center mt-5 mb-4">
+        <nav aria-label="Property pagination">
+            <ul class="pagination mb-0">
+                <!-- Previous Button -->
+                <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+                    <a class="page-link" href="{% if page > 1 %}{{ url_for('main.properties', page=page-1, budget_min=request.args.get('budget_min'), budget_max=request.args.get('budget_max'), kecamatan=request.args.get('kecamatan')) }}{% else %}#{% endif %}" style="border-radius: 8px 0 0 8px;">
+                        <i class="fas fa-chevron-left"></i> Sebelumnya
+                    </a>
+                </li>
+                
+                <!-- Page Numbers -->
+                {% for p in range(1, total_pages + 1) %}
+                    {% if p == 1 or p == total_pages or (p >= page - 2 and p <= page + 2) %}
+                    <li class="page-item {% if p == page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('main.properties', page=p, budget_min=request.args.get('budget_min'), budget_max=request.args.get('budget_max'), kecamatan=request.args.get('kecamatan')) }}" style="{% if p == page %}background-color: #556B2F; border-color: #556B2F;{% endif %}">
+                            {{ p }}
+                        </a>
+                    </li>
+                    {% elif p == page - 3 or p == page + 3 %}
+                    <li class="page-item disabled">
+                        <span class="page-link">...</span>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                
+                <!-- Next Button -->
+                <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+                    <a class="page-link" href="{% if page < total_pages %}{{ url_for('main.properties', page=page+1, budget_min=request.args.get('budget_min'), budget_max=request.args.get('budget_max'), kecamatan=request.args.get('kecamatan')) }}{% else %}#{% endif %}" style="border-radius: 0 8px 8px 0;">
+                        Selanjutnya <i class="fas fa-chevron-right"></i>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+    
+    <!-- Page Info -->
+    <div class="text-center text-muted mb-4">
+        <small>Menampilkan {{ (page-1) * 18 + 1 }} - {{ [page * 18, total_properties] | min }} dari {{ total_properties }} properti</small>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

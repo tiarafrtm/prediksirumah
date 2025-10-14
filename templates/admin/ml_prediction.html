@@ -1,0 +1,248 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Prediksi ML - Admin Panel{% endblock %}
+
+{% block content %}
+<style>
+:root {
+    --army-green: #556B2F;
+    --army-green-dark: #3d4f21;
+    --army-green-light: #6b8539;
+}
+
+.metric-card {
+    background: linear-gradient(135deg, var(--army-green) 0%, var(--army-green-light) 100%);
+    border-radius: 12px;
+    padding: 24px;
+    color: white;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.metric-card h3 {
+    font-size: 2.5rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+
+.metric-card p {
+    font-size: 0.95rem;
+    opacity: 0.95;
+    margin: 0;
+}
+
+.chart-container {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    margin-bottom: 20px;
+}
+
+.chart-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--army-green-light);
+}
+
+.chart-header i {
+    color: var(--army-green);
+    font-size: 1.5rem;
+    margin-right: 12px;
+}
+
+.chart-header h5 {
+    margin: 0;
+    color: #2d3436;
+    font-weight: 600;
+}
+
+.info-badge {
+    background: #e8f5e9;
+    color: var(--army-green-dark);
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    display: inline-block;
+    margin-bottom: 20px;
+}
+</style>
+
+<div class="content-section active">
+    <div class="content-header">
+        <h2><i class="fas fa-brain me-2"></i>Analisis Model Machine Learning</h2>
+        <p class="text-muted">Performa dan analisis fitur prediksi harga properti</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="info-badge">
+        <i class="fas fa-database me-2"></i>Total Data Training: {{ metrics.total_properties }} properti
+    </div>
+
+    <!-- Metrics Cards -->
+    <div class="row mb-4">
+        <div class="col-lg-6 col-md-6 mb-3">
+            <div class="metric-card">
+                <h3>{{ "%.2f"|format(metrics.accuracy) }}%</h3>
+                <p><i class="fas fa-chart-line me-2"></i>Akurasi Model (R² Score)</p>
+            </div>
+        </div>
+        <div class="col-lg-6 col-md-6 mb-3">
+            <div class="metric-card" style="background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);">
+                <h3>Rp {{ (metrics.mae / 1000000)|round(2) }}M</h3>
+                <p><i class="fas fa-exclamation-triangle me-2"></i>Mean Absolute Error</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Feature Importance Chart -->
+    <div class="row">
+        <div class="col-lg-12">
+            <div class="chart-container">
+                <div class="chart-header">
+                    <i class="fas fa-chart-bar"></i>
+                    <h5>Analisis Fitur yang Berpengaruh terhadap Prediksi Harga</h5>
+                </div>
+                <p class="text-muted mb-4">
+                    Grafik di bawah menampilkan tingkat pengaruh setiap fitur terhadap hasil prediksi harga properti. 
+                    Semakin tinggi nilainya, semakin besar pengaruh fitur tersebut.
+                </p>
+                {% if metrics.feature_importance %}
+                <canvas id="featureImportanceChart" height="80"></canvas>
+                {% else %}
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    Data tidak tersedia. Tambahkan minimal 5 properti untuk melihat analisis fitur.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Model Info -->
+    <div class="row mt-4">
+        <div class="col-lg-12">
+            <div class="chart-container">
+                <div class="chart-header">
+                    <i class="fas fa-info-circle"></i>
+                    <h5>Informasi Model</h5>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Algoritma:</strong> Random Forest Regressor</p>
+                        <p><strong>Jumlah Estimators:</strong> 100 trees</p>
+                        <p><strong>Scaling Method:</strong> Standard Scaler</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Training Data:</strong> 100% dari total data</p>
+                        <p><strong>Random State:</strong> 42</p>
+                        <p><strong>Total Fitur:</strong> 10 fitur input</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    {% if metrics.feature_importance %}
+    const featureData = {{ metrics.feature_importance|tojson }};
+    
+    // Get top 10 most important features
+    const topFeatures = featureData.slice(0, 10);
+    
+    const labels = topFeatures.map(f => f.feature);
+    const importances = topFeatures.map(f => f.importance);
+    
+    // Create gradient colors
+    const colors = importances.map((value, index) => {
+        const ratio = 1 - (index / topFeatures.length);
+        const r = Math.round(85 + (46 * ratio));
+        const g = Math.round(107 + (26 * ratio));
+        const b = 47;
+        return `rgba(${r}, ${g}, ${b}, 0.8)`;
+    });
+    
+    const borderColors = colors.map(color => color.replace('0.8', '1'));
+    
+    const ctx = document.getElementById('featureImportanceChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Tingkat Pengaruh (%)',
+                data: importances,
+                backgroundColor: colors,
+                borderColor: borderColors,
+                borderWidth: 2,
+                borderRadius: 6
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return 'Pengaruh: ' + context.parsed.x.toFixed(2) + '%';
+                        }
+                    },
+                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                    padding: 12,
+                    cornerRadius: 8
+                }
+            },
+            scales: {
+                x: {
+                    beginAtZero: true,
+                    max: Math.max(...importances) * 1.1,
+                    ticks: {
+                        callback: function(value) {
+                            return value.toFixed(1) + '%';
+                        },
+                        font: {
+                            size: 11
+                        }
+                    },
+                    grid: {
+                        color: 'rgba(0, 0, 0, 0.05)'
+                    }
+                },
+                y: {
+                    ticks: {
+                        font: {
+                            size: 12,
+                            weight: '500'
+                        }
+                    },
+                    grid: {
+                        display: false
+                    }
+                }
+            }
+        }
+    });
+    {% endif %}
+});
+</script>
+{% endblock %}

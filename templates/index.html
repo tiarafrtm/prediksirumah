@@ -1,0 +1,579 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="py-5" style="min-height: 70vh; display: flex; align-items: center; background-color: #ffffff;">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-9">
+                <!-- Title -->
+                <h1 class="display-4 fw-bold text-center mb-3" style="color: #2d3436;">Temukan Rumah Impian Anda</h1>
+                <p class="text-center mb-5" style="color: #636e72; font-size: 1.1rem;">
+                    Sistem Pencarian dan Prediksi harga rumah dengan teknologi AI dan Machine Learning untuk membantu Anda menemukan rumah terbaik di Prabumulih.
+                </p>
+
+                <!-- Search Card -->
+                <div class="card border-0 shadow-lg" style="border-radius: 12px; background-color: #ffffff;">
+                    <div class="card-body p-4">
+                        <!-- Tab Navigation -->
+                        <div class="d-flex justify-content-center mb-4">
+                            <div class="btn-group" role="group">
+                                <button type="button" class="btn px-4 py-2 active" id="searchTabBtn" onclick="switchTab('search')" style="background-color: #556B2F; color: white; border: none; border-radius: 8px 0 0 8px;">
+                                    <i class="fas fa-search me-2"></i>Pencarian Rumah
+                                </button>
+                                <button type="button" class="btn px-4 py-2" id="predictTabBtn" onclick="switchTab('predict')" style="background-color: transparent; color: #556B2F; border: 2px solid #556B2F; border-left: none; border-radius: 0 8px 8px 0;">
+                                    <i class="fas fa-calculator me-2"></i>Prediksi Harga
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Search Tab Content -->
+                        <div id="searchTabContent" style="background-color: #f8f9fa; padding: 1.5rem; border-radius: 8px; border: 1px solid #e9ecef;">
+                            <h5 class="mb-3" style="color: #2d3436; font-weight: 600;">Pencarian rumah dengan bahasa natural</h5>
+                            <form id="searchForm">
+                                <div class="mb-3">
+                                    <textarea class="form-control" id="searchQuery" rows="4" style="border: 2px solid #dfe6e9; border-radius: 8px; resize: none; background-color: #ffffff;" placeholder="Contoh: Saya cari rumah di prabumulih timur dengan 2 kamar untuk budget yang paling murah"></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-lg px-5" style="background-color: #556B2F; color: white; border-radius: 8px; border: none;">
+                                    <i class="fas fa-search me-2"></i>Mencari
+                                </button>
+                            </form>
+
+                            <!-- Loading indicator -->
+                            <div id="searchLoading" class="text-center mt-4" style="display: none;">
+                                <i class="fas fa-spinner fa-spin" style="color: #556B2F; font-size: 1.5rem;"></i>
+                                <p class="mt-2" style="color: #636e72;">Sedang mencari...</p>
+                            </div>
+
+                            <!-- Property Results -->
+                            <div id="searchResults" class="mt-4" style="display: none;">
+                                <h6 style="color: #2d3436; font-weight: 600;">Rumah yang Ditemukan:</h6>
+                                <div id="propertyCards"></div>
+                            </div>
+                        </div>
+
+                        <!-- Predict Tab Content -->
+                        <div id="predictTabContent" style="display: none; background-color: #f8f9fa; padding: 1.5rem; border-radius: 8px; border: 1px solid #e9ecef;">
+                            <h5 class="mb-3" style="color: #2d3436; font-weight: 600;">Prediksi Harga Rumah</h5>
+                            <form id="predictForm">
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" style="color: #2d3436; font-weight: 500;">Luas Tanah (m²)</label>
+                                        <input type="number" class="form-control" id="luas_tanah" name="luas_tanah" required style="border-radius: 8px; border: 2px solid #dfe6e9; background-color: #ffffff;">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" style="color: #2d3436; font-weight: 500;">Luas Bangunan (m²)</label>
+                                        <input type="number" class="form-control" id="luas_bangunan" name="luas_bangunan" required style="border-radius: 8px; border: 2px solid #dfe6e9; background-color: #ffffff;">
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" style="color: #2d3436; font-weight: 500;">Kamar Tidur</label>
+                                        <input type="number" class="form-control" id="kamar_tidur" name="kamar_tidur" min="1" required style="border-radius: 8px; border: 2px solid #dfe6e9; background-color: #ffffff;">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" style="color: #2d3436; font-weight: 500;">Kamar Mandi</label>
+                                        <input type="number" class="form-control" id="kamar_mandi" name="kamar_mandi" min="1" required style="border-radius: 8px; border: 2px solid #dfe6e9; background-color: #ffffff;">
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" style="color: #2d3436; font-weight: 500;">Jenis Jalan</label>
+                                        <select class="form-select" id="jenis_jalan" name="jenis_jalan" required style="border-radius: 8px; border: 2px solid #dfe6e9; background-color: #ffffff;">
+                                            <option value="">Pilih jenis jalan</option>
+                                            <option value="gang_kecil">Gang Kecil</option>
+                                            <option value="jalan_sedang">Jalan Sedang</option>
+                                            <option value="jalan_besar">Jalan Besar</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label" style="color: #2d3436; font-weight: 500;">Kondisi Bangunan</label>
+                                        <select class="form-select" id="kondisi" name="kondisi" required style="border-radius: 8px; border: 2px solid #dfe6e9; background-color: #ffffff;">
+                                            <option value="">Pilih kondisi</option>
+                                            <option value="baru">Baru</option>
+                                            <option value="baik">Baik</option>
+                                            <option value="renovasi_ringan">Renovasi Ringan</option>
+                                            <option value="butuh_renovasi">Butuh Renovasi</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-4 mb-3">
+                                        <label class="form-label" style="color: #2d3436; font-weight: 500;">Carport</label>
+                                        <input type="number" class="form-control" id="carport" name="carport" min="0" placeholder="Jumlah mobil" style="border-radius: 8px; border: 2px solid #dfe6e9; background-color: #ffffff;">
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        <label class="form-label" style="color: #2d3436; font-weight: 500;">Tahun Dibangun</label>
+                                        <input type="number" class="form-control" id="tahun_dibangun" name="tahun_dibangun" min="1900" max="2030" placeholder="Contoh: 2020" style="border-radius: 8px; border: 2px solid #dfe6e9; background-color: #ffffff;">
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        <label class="form-label" style="color: #2d3436; font-weight: 500;">Jumlah Lantai</label>
+                                        <input type="number" class="form-control" id="lantai" name="lantai" min="1" placeholder="Contoh: 2" required style="border-radius: 8px; border: 2px solid #dfe6e9; background-color: #ffffff;">
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label" style="color: #2d3436; font-weight: 500;">Sertifikat</label>
+                                    <select class="form-select" id="sertifikat" name="sertifikat" style="border-radius: 8px; border: 2px solid #dfe6e9; background-color: #ffffff;">
+                                        <option value="">Pilih sertifikat</option>
+                                        <option value="shm">SHM (Sertifikat Hak Milik)</option>
+                                        <option value="hgb">HGB (Hak Guna Bangunan)</option>
+                                        <option value="girik">Girik/Letter C</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-lg px-5" style="background-color: #556B2F; color: white; border-radius: 8px; border: none;">
+                                    <i class="fas fa-calculator me-2"></i>Prediksi Harga
+                                </button>
+                            </form>
+
+                            <!-- Prediction Result -->
+                            <div id="predictionResult" class="mt-4" style="display: none;">
+                                <div class="card border-0" style="background-color: #e8f5e9; border-radius: 8px;">
+                                    <div class="card-body p-4">
+                                        <h6 class="mb-2" style="color: #2d3436;"><i class="fas fa-chart-line me-2"></i>Hasil Prediksi</h6>
+                                        <h3 id="predictPrice" class="fw-bold" style="color: #556B2F;"></h3>
+                                        <small style="color: #636e72;">* Prediksi berdasarkan model machine learning</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Similar Properties Container -->
+                            <div id="similarPropertiesContainer" class="mt-4" style="display: none;">
+                                <h6 class="mb-3" style="color: #2d3436; font-weight: 600;">
+                                    <i class="fas fa-home me-2"></i>Rumah Serupa dengan Harga Prediksi
+                                </h6>
+                                <div id="similarPropertiesGrid" class="list-group"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Featured Properties -->
+<section class="py-5" style="background: linear-gradient(180deg, #ffffff 0%, #f8f9fa 100%);">
+    <div class="container">
+        <div class="text-center mb-5">
+            <h2 class="fw-bold mb-3" style="color: #2d3436; font-size: 2.5rem;">Properti Unggulan</h2>
+            <p style="color: #636e72; font-size: 1.1rem;">Pilihan terbaik untuk rumah impian Anda di Prabumulih</p>
+            <div style="width: 80px; height: 4px; background-color: #556B2F; margin: 0 auto; border-radius: 2px;"></div>
+        </div>
+        <div class="row">
+            {% for property in properties %}
+            <div class="col-lg-4 col-md-6 mb-4">
+                <a href="{{ url_for('main.property_detail', property_id=property.id) }}" class="text-decoration-none">
+                    <div class="card property-card h-100 border-0 shadow-sm" style="overflow: hidden; border-radius: 16px; background-color: #ffffff; transition: all 0.3s ease; cursor: pointer;">
+                        <div style="position: relative; overflow: hidden;">
+                            {% if property.image %}
+                            <img src="{{ url_for('static', filename='images/' + property.image) }}" class="card-img-top"
+                                style="height: 240px; object-fit: cover; transition: transform 0.3s ease;" alt="Property Image">
+                            {% else %}
+                            <div class="card-img-top d-flex align-items-center justify-content-center"
+                                style="height: 240px; background: linear-gradient(135deg, #f0f4e8 0%, #e8f5e9 100%);">
+                                <i class="fas fa-home fa-3x" style="color: #556B2F; opacity: 0.5;"></i>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="card-body p-4" style="background-color: #ffffff;">
+                            <h5 class="card-title fw-bold mb-3" style="color: #2d3436; font-size: 1.15rem; line-height: 1.4;">
+                                {{ property.judul_properti or property.alamat or 'Judul tidak tersedia' }}
+                            </h5>
+                            <p class="card-text mb-3" style="color: #636e72; font-size: 0.95rem;">
+                                <i class="fas fa-map-marker-alt me-1" style="color: #556B2F;"></i>
+                                {{ property.kelurahan or 'Lokasi' }}{% if property.kecamatan %}, {{ property.kecamatan }}{% endif %}
+                            </p>
+                            
+                            <!-- Property Specifications -->
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <div class="d-flex align-items-center gap-2 p-2" style="background-color: #f8f9fa; border-radius: 8px;">
+                                        <i class="fas fa-bed" style="color: #556B2F; font-size: 1rem;"></i>
+                                        <div>
+                                            <small class="d-block text-muted" style="font-size: 0.75rem; line-height: 1;">Kamar Tidur</small>
+                                            <span class="fw-semibold" style="color: #2d3436; font-size: 0.9rem;">{{ property.kamar_tidur }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="d-flex align-items-center gap-2 p-2" style="background-color: #f8f9fa; border-radius: 8px;">
+                                        <i class="fas fa-bath" style="color: #556B2F; font-size: 1rem;"></i>
+                                        <div>
+                                            <small class="d-block text-muted" style="font-size: 0.75rem; line-height: 1;">Kamar Mandi</small>
+                                            <span class="fw-semibold" style="color: #2d3436; font-size: 0.9rem;">{{ property.kamar_mandi }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="d-flex align-items-center gap-2 p-2" style="background-color: #f8f9fa; border-radius: 8px;">
+                                        <i class="fas fa-ruler-combined" style="color: #556B2F; font-size: 1rem;"></i>
+                                        <div>
+                                            <small class="d-block text-muted" style="font-size: 0.75rem; line-height: 1;">Luas Tanah</small>
+                                            <span class="fw-semibold" style="color: #2d3436; font-size: 0.9rem;">{{ property.luas_tanah }}m²</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="d-flex align-items-center gap-2 p-2" style="background-color: #f8f9fa; border-radius: 8px;">
+                                        <i class="fas fa-home" style="color: #556B2F; font-size: 1rem;"></i>
+                                        <div>
+                                            <small class="d-block text-muted" style="font-size: 0.75rem; line-height: 1;">Luas Bangunan</small>
+                                            <span class="fw-semibold" style="color: #2d3436; font-size: 0.9rem;">{{ property.luas_bangunan }}m²</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            {% if property.harga %}
+                            <div class="border-top pt-3 mt-3">
+                                <p class="mb-1 small" style="color: #636e72;">Harga</p>
+                                <h4 class="fw-bold mb-0" style="color: #556B2F;">Rp {{ "{:,.0f}".format(property.harga) }}</h4>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="text-center mt-4">
+            <a href="{{ url_for('main.properties') }}" class="btn btn-lg px-5 py-3" style="border: 2px solid #556B2F; color: #556B2F; border-radius: 10px; font-weight: 600; transition: all 0.3s ease;">
+                <i class="fas fa-th-large me-2"></i>Lihat Semua Properti
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- Features Section -->
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Tab Switching Function
+    function switchTab(tab) {
+        const searchBtn = document.getElementById('searchTabBtn');
+        const predictBtn = document.getElementById('predictTabBtn');
+        const searchContent = document.getElementById('searchTabContent');
+        const predictContent = document.getElementById('predictTabContent');
+
+        if (tab === 'search') {
+            searchBtn.style.backgroundColor = '#556B2F';
+            searchBtn.style.color = 'white';
+            searchBtn.style.border = 'none';
+
+            predictBtn.style.backgroundColor = 'transparent';
+            predictBtn.style.color = '#556B2F';
+            predictBtn.style.border = '2px solid #556B2F';
+            predictBtn.style.borderLeft = 'none';
+
+            searchContent.style.display = 'block';
+            predictContent.style.display = 'none';
+        } else {
+            predictBtn.style.backgroundColor = '#556B2F';
+            predictBtn.style.color = 'white';
+            predictBtn.style.border = 'none';
+
+            searchBtn.style.backgroundColor = 'transparent';
+            searchBtn.style.color = '#556B2F';
+            searchBtn.style.border = '2px solid #556B2F';
+            searchBtn.style.borderRight = 'none';
+
+            searchContent.style.display = 'none';
+            predictContent.style.display = 'block';
+        }
+    }
+
+    // Search Form Handler
+    document.getElementById('searchForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        const query = document.getElementById('searchQuery').value.trim();
+        if (!query) return;
+
+        // Show loading
+        document.getElementById('searchLoading').style.display = 'block';
+        document.getElementById('searchResults').style.display = 'none';
+
+        // Load real properties from database
+        loadPropertiesFromDatabase(query);
+    });
+
+    // Prediction Form Handler
+    document.getElementById('predictForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        // Show loading state
+        const submitBtn = this.querySelector('button[type="submit"]');
+        const originalBtnText = submitBtn.innerHTML;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memprediksi...';
+        submitBtn.disabled = true;
+
+        // Clear previous results immediately
+        const predictionResult = document.getElementById('predictionResult');
+        const similarContainer = document.getElementById('similarPropertiesContainer');
+        const predictPrice = document.getElementById('predictPrice');
+
+        predictionResult.style.display = 'none';
+        if (similarContainer) {
+            similarContainer.style.display = 'none';
+        }
+        predictPrice.textContent = '';
+
+        // Get fresh form data directly from form elements
+        const data = {
+            luas_tanah: parseFloat(document.getElementById('luas_tanah').value) || 0,
+            luas_bangunan: parseFloat(document.getElementById('luas_bangunan').value) || 0,
+            kamar_tidur: parseInt(document.getElementById('kamar_tidur').value) || 0,
+            kamar_mandi: parseInt(document.getElementById('kamar_mandi').value) || 0,
+            carport: parseInt(document.getElementById('carport').value) || 0,
+            tahun_dibangun: parseInt(document.getElementById('tahun_dibangun').value) || 2020,
+            lantai: parseInt(document.getElementById('lantai').value) || 1,
+            jenis_jalan: document.getElementById('jenis_jalan').value || '',
+            kondisi: document.getElementById('kondisi').value || '',
+            sertifikat: document.getElementById('sertifikat').value || ''
+        };
+
+        // Debug log to check data being sent
+        console.log('Sending prediction data:', data);
+        console.log('Year built specifically:', data.tahun_dibangun);
+
+        // Add timestamp to prevent caching
+        const timestamp = new Date().getTime();
+
+        fetch(`/api/predict?t=${timestamp}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Cache-Control': 'no-cache',
+            },
+            body: JSON.stringify(data)
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(responseData => {
+                console.log('Prediction response:', responseData); // Debug log
+
+                if (responseData.formatted) {
+                    // Update prediction result with new data
+                    predictPrice.textContent = responseData.formatted;
+                    predictionResult.style.display = 'block';
+
+                    // Display similar properties if available
+                    if (responseData.similar_properties && responseData.similar_properties.length > 0) {
+                        displaySimilarProperties(responseData.similar_properties);
+                    } else {
+                        // Hide similar properties if none found
+                        if (similarContainer) {
+                            similarContainer.style.display = 'none';
+                        }
+                    }
+                } else {
+                    alert('Tidak dapat memproses prediksi. Silakan coba lagi.');
+                }
+            })
+            .catch(error => {
+                console.error('Prediction Error:', error);
+                alert('Terjadi kesalahan saat prediksi harga. Silakan coba lagi.');
+            })
+            .finally(() => {
+                // Restore button state
+                submitBtn.innerHTML = originalBtnText;
+                submitBtn.disabled = false;
+            });
+    });
+
+    // Function to display similar properties
+    function displaySimilarProperties(properties) {
+        let container = document.getElementById('similarPropertiesContainer');
+        if (!container) {
+            // Create container if it doesn't exist
+            const newContainer = document.createElement('div');
+            newContainer.id = 'similarPropertiesContainer';
+            newContainer.className = 'mt-4';
+            newContainer.innerHTML = `
+            <h6 class="mb-3" style="color: #2d3436; font-weight: 600;">
+                <i class="fas fa-home me-2"></i>Rumah Serupa dengan Harga Prediksi
+            </h6>
+            <div id="similarPropertiesGrid" class="list-group"></div>
+        `;
+            document.getElementById('predictionResult').parentNode.appendChild(newContainer);
+            container = newContainer;
+        }
+
+        const grid = document.getElementById('similarPropertiesGrid');
+        // Always clear previous content first
+        grid.innerHTML = '';
+
+        // Hide container initially
+        container.style.display = 'none';
+
+        if (!properties || properties.length === 0) {
+            grid.innerHTML = '<div class="col-12"><p class="text-center">Tidak ada properti serupa ditemukan.</p></div>';
+            container.style.display = 'block';
+            return;
+        }
+
+        console.log('Displaying', properties.length, 'similar properties'); // Debug log
+
+        // Limit to 6 properties max
+        const limitedProperties = properties.slice(0, 6);
+
+        limitedProperties.forEach(property => {
+            const propertyItem = document.createElement('div');
+            propertyItem.className = 'mb-3';
+
+            const imageUrl = property.image ? `/static/images/${property.image}` : '';
+            const formattedPrice = new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0
+            }).format(property.harga).replace('IDR', 'Rp');
+
+            propertyItem.innerHTML = `
+            <a href="/property/${property.id}" class="text-decoration-none">
+                <div class="card border-0 shadow-sm" style="transition: transform 0.2s, box-shadow 0.2s; background-color: #ffffff;">
+                    <div class="row g-0 align-items-center">
+                        <div class="col-md-3">
+                            ${imageUrl ? `
+                                <img src="${imageUrl}" class="img-fluid rounded-start" style="height: 120px; width: 100%; object-fit: cover;" alt="Property">
+                            ` : `
+                                <div class="bg-light rounded-start d-flex align-items-center justify-content-center" style="height: 120px;">
+                                    <i class="fas fa-home fa-2x text-muted"></i>
+                                </div>
+                            `}
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card-body">
+                                <h6 class="card-title mb-2" style="color: #2d3436;">${property.judul_properti || property.alamat}</h6>
+                                <p class="text-muted small mb-2">
+                                    <i class="fas fa-map-marker-alt me-1"></i>
+                                    ${property.kelurahan || 'Lokasi'}${property.kecamatan ? ', ' + property.kecamatan : ''}
+                                </p>
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <span class="badge" style="background-color: #f0f4e8; color: #556B2F;">${property.kamar_tidur} KT</span>
+                                    <span class="badge" style="background-color: #f0f4e8; color: #556B2F;">${property.kamar_mandi || 1} KM</span>
+                                    <span class="badge" style="background-color: #f0f4e8; color: #556B2F;">${property.luas_tanah}m² LT</span>
+                                    <span class="badge" style="background-color: #f0f4e8; color: #556B2F;">${property.luas_bangunan}m² LB</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 text-end p-3">
+                            <h6 class="mb-2" style="color: #556B2F;">${formattedPrice}</h6>
+                            <span class="btn btn-sm" style="background-color: #556B2F; color: white; border: none;">
+                                <i class="fas fa-eye me-1"></i>Detail
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </a>
+        `;
+
+            grid.appendChild(propertyItem);
+        });
+
+        // Show the container
+        container.style.display = 'block';
+    }
+
+    // Load properties using AI-powered search
+    function loadPropertiesFromDatabase(query) {
+        fetch('/api/search_properties', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({query: query})
+        })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('searchLoading').style.display = 'none';
+
+                const container = document.getElementById('propertyCards');
+                container.innerHTML = '';
+
+                const properties = data.properties || [];
+                const explanation = data.explanation || '';
+                const aiPowered = data.ai_powered || false;
+
+                // Show AI explanation if available
+                if (explanation && aiPowered) {
+                    const explanationDiv = document.createElement('div');
+                    explanationDiv.className = 'alert alert-info mb-3';
+                    explanationDiv.innerHTML = `
+                <i class="fas fa-robot"></i> <strong>AI Analysis:</strong> ${explanation}
+            `;
+                    container.appendChild(explanationDiv);
+                }
+
+                if (properties.length === 0) {
+                    container.innerHTML += '<p class="text-center">Tidak ada properti yang ditemukan untuk pencarian Anda.</p>';
+                } else {
+                    properties.forEach(property => {
+                        const card = document.createElement('div');
+                        card.className = 'mb-3';
+
+                        const imageUrl = property.image ? `/static/images/${property.image}` : '';
+                        const formattedPrice = property.harga ? new Intl.NumberFormat('id-ID', {
+                            style: 'currency',
+                            currency: 'IDR',
+                            minimumFractionDigits: 0
+                        }).format(property.harga).replace('IDR', 'Rp') : '';
+
+                        card.innerHTML = `
+                    <a href="/property/${property.id}" class="text-decoration-none">
+                        <div class="card border-0 shadow-sm" style="transition: transform 0.2s, box-shadow 0.2s; background-color: #ffffff;">
+                            <div class="row g-0 align-items-center">
+                                <div class="col-md-3">
+                                    ${imageUrl ? `
+                                        <img src="${imageUrl}" class="img-fluid rounded-start" style="height: 120px; width: 100%; object-fit: cover;" alt="Property">
+                                    ` : `
+                                        <div class="bg-light rounded-start d-flex align-items-center justify-content-center" style="height: 120px;">
+                                            <i class="fas fa-home fa-2x text-muted"></i>
+                                        </div>
+                                    `}
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="card-body">
+                                        <h6 class="card-title mb-2" style="color: #2d3436;">${property.judul_properti || property.alamat || 'Judul tidak tersedia'}</h6>
+                                        <p class="text-muted small mb-2">
+                                            <i class="fas fa-map-marker-alt me-1"></i>
+                                            ${property.kelurahan || 'Lokasi'}${property.kecamatan ? ', ' + property.kecamatan : ''}
+                                        </p>
+                                        <div class="d-flex gap-2 flex-wrap">
+                                            <span class="badge" style="background-color: #f0f4e8; color: #556B2F;">${property.kamar_tidur} KT</span>
+                                            <span class="badge" style="background-color: #f0f4e8; color: #556B2F;">${property.kamar_mandi || 1} KM</span>
+                                            <span class="badge" style="background-color: #f0f4e8; color: #556B2F;">${property.luas_tanah}m² LT</span>
+                                            <span class="badge" style="background-color: #f0f4e8; color: #556B2F;">${property.luas_bangunan}m² LB</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3 text-end p-3">
+                                    ${formattedPrice ? `<h6 class="mb-2" style="color: #556B2F;">${formattedPrice}</h6>` : ''}
+                                    <span class="btn btn-sm" style="background-color: #556B2F; color: white; border: none;">
+                                        <i class="fas fa-eye me-1"></i>Detail
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </a>
+                `;
+                        container.appendChild(card);
+                    });
+                }
+
+                document.getElementById('searchResults').style.display = 'block';
+            })
+            .catch(error => {
+                document.getElementById('searchLoading').style.display = 'none';
+                const container = document.getElementById('propertyCards');
+                container.innerHTML = '<p class="text-center">Terjadi kesalahan saat mengambil data properti.</p>';
+                document.getElementById('searchResults').style.display = 'block';
+            });
+    }
+</script>
+{% endblock %}

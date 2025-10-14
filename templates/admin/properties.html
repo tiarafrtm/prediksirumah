@@ -1,0 +1,425 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Properti - Admin Panel{% endblock %}
+
+{% block content %}
+<div class="content-section active" id="properties">
+    <div class="content-header d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">Manajemen Properti</h2>
+            <p class="text-muted mb-0">Tambah dan kelola properti</p>
+        </div>
+        <button class="btn px-4 py-2" onclick="toggleAddPropertyForm()" style="background-color: #6c757d; border-color: #6c757d; color: white;">
+            + Tambah Properti Baru
+        </button>
+    </div>
+
+    <!-- Add Property Form (Hidden by default) -->
+    <div class="card mb-4" id="addPropertyForm" style="background-color: #ffffff; border: 1px solid var(--army-green-light); display: none;">
+        <div class="card-header d-flex justify-content-between align-items-center" style="background-color: var(--army-green); border-bottom: 1px solid var(--army-green-light);">
+            <h5 class="text-white mb-0">Tambah Properti Baru</h5>
+            <button class="btn btn-sm btn-outline-light" onclick="toggleAddPropertyForm()">
+                ×
+            </button>
+        </div>
+        <div class="card-body">
+            <form action="{{ url_for('admin.add_property') }}" method="POST" enctype="multipart/form-data">
+                <!-- INFORMASI UTAMA -->
+                <h6 class="text-muted mb-3 mt-2"><i class="fas fa-info-circle"></i> Informasi Utama</h6>
+                <div class="mb-3">
+                    <label class="form-label">Judul Properti</label>
+                    <input type="text" class="form-control" name="judul_properti" placeholder="Contoh: Rumah Modern Minimalis" required>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Harga (Rp)</label>
+                        <input type="text" class="form-control" name="harga" id="harga_input" placeholder="Contoh: 300.000.000">
+                        <input type="hidden" name="harga_raw" id="harga_raw">
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Gambar Properti (Multiple)</label>
+                        <input type="file" class="form-control" name="images" accept="image/*" multiple>
+                        <small class="text-muted">Anda bisa memilih beberapa gambar sekaligus</small>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Deskripsi Properti</label>
+                    <textarea class="form-control" name="deskripsi" rows="3" placeholder="Deskripsikan properti ini, fasilitas, dan keunggulannya..."></textarea>
+                    <small class="text-muted">Opsional: Tambahkan deskripsi detail tentang properti</small>
+                </div>
+
+                <!-- LOKASI -->
+                <h6 class="text-muted mb-3 mt-4"><i class="fas fa-map-marker-alt"></i> Lokasi</h6>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Kota</label>
+                        <input type="text" class="form-control" name="kota" value="Prabumulih" readonly required>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Kecamatan</label>
+                        <select class="form-select" name="kecamatan" id="kecamatan_add" required>
+                            <option value="">Pilih Kecamatan</option>
+                            <option value="Prabumulih Barat">Prabumulih Barat</option>
+                            <option value="Prabumulih Timur">Prabumulih Timur</option>
+                            <option value="Prabumulih Utara">Prabumulih Utara</option>
+                            <option value="Prabumulih Selatan">Prabumulih Selatan</option>
+                            <option value="Cambai">Cambai</option>
+                            <option value="Rambang Kapak Tengah">Rambang Kapak Tengah</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Kelurahan</label>
+                        <select class="form-select" name="kelurahan" id="kelurahan_add" required disabled>
+                            <option value="">Pilih Kecamatan Terlebih Dahulu</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Alamat Lengkap</label>
+                        <input type="text" class="form-control" name="alamat" placeholder="Jalan lengkap dengan nomor" required>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Latitude</label>
+                        <input type="number" step="any" class="form-control" name="latitude" placeholder="-6.2088">
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Longitude</label>
+                        <input type="number" step="any" class="form-control" name="longitude" placeholder="106.8456">
+                    </div>
+                </div>
+
+                <!-- SPESIFIKASI BANGUNAN -->
+                <h6 class="text-muted mb-3 mt-4"><i class="fas fa-home"></i> Spesifikasi Bangunan</h6>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Luas Tanah (m²)</label>
+                        <input type="number" class="form-control" name="luas_tanah" required>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Luas Bangunan (m²)</label>
+                        <input type="number" class="form-control" name="luas_bangunan" required>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Kamar Tidur</label>
+                        <input type="number" class="form-control" name="kamar_tidur" required>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Kamar Mandi</label>
+                        <input type="number" class="form-control" name="kamar_mandi" required>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Carport/Garasi</label>
+                        <input type="number" class="form-control" name="carport" value="0">
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Jumlah Lantai</label>
+                        <input type="number" class="form-control" name="lantai" value="1" min="1" placeholder="Contoh: 2">
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Tahun Dibangun</label>
+                        <input type="number" class="form-control" name="tahun_dibangun" value="2020">
+                    </div>
+                </div>
+
+                <!-- SPESIFIKASI JALAN -->
+                <h6 class="text-muted mb-3 mt-4"><i class="fas fa-road"></i> Spesifikasi Jalan</h6>
+                <div class="mb-3">
+                    <label class="form-label">Jenis Jalan</label>
+                    <select class="form-select" name="jenis_jalan">
+                        <option value="gang_kecil">Gang Kecil</option>
+                        <option value="jalan_sedang">Jalan Sedang</option>
+                        <option value="jalan_besar">Jalan Besar</option>
+                    </select>
+                </div>
+
+                <!-- KONDISI & SERTIFIKAT -->
+                <h6 class="text-muted mb-3 mt-4"><i class="fas fa-certificate"></i> Kondisi & Sertifikat</h6>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Kondisi</label>
+                        <select class="form-select" name="kondisi">
+                            <option value="baru">Baru</option>
+                            <option value="baik">Baik</option>
+                            <option value="renovasi_ringan">Renovasi Ringan</option>
+                            <option value="butuh_renovasi">Butuh Renovasi</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Sertifikat</label>
+                        <select class="form-select" name="sertifikat">
+                            <option value="SHM">SHM</option>
+                            <option value="HGB">HGB</option>
+                            <option value="lainnya">Lainnya</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- KONTAK PENJUAL -->
+                <h6 class="text-muted mb-3 mt-4"><i class="fas fa-user"></i> Kontak Penjual</h6>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Nama Penjual</label>
+                        <input type="text" class="form-control" name="nama_penjual" placeholder="Contoh: John Doe">
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Nomor Penjual (WhatsApp)</label>
+                        <input type="text" class="form-control" name="nomor_penjual" placeholder="Contoh: 08123456789">
+                        <small class="text-muted">Format: 08xxxxxxxx (tanpa +62)</small>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-success mt-3"><i class="fas fa-plus-circle"></i> Tambah Properti</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Search and Filter Section -->
+    <div class="card mb-3" style="background-color: #ffffff; border: 1px solid var(--army-green-light);">
+        <div class="card-body">
+            <form method="GET" action="{{ url_for('admin.properties') }}" id="filterForm">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Cari Properti</label>
+                        <input type="text" class="form-control" name="search" placeholder="Cari judul, alamat, atau kota..." value="{{ request.args.get('search', '') }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Kecamatan</label>
+                        <select class="form-select" name="kecamatan">
+                            <option value="">Semua Kecamatan</option>
+                            <option value="Prabumulih Barat" {% if request.args.get('kecamatan') == 'Prabumulih Barat' %}selected{% endif %}>Prabumulih Barat</option>
+                            <option value="Prabumulih Timur" {% if request.args.get('kecamatan') == 'Prabumulih Timur' %}selected{% endif %}>Prabumulih Timur</option>
+                            <option value="Prabumulih Utara" {% if request.args.get('kecamatan') == 'Prabumulih Utara' %}selected{% endif %}>Prabumulih Utara</option>
+                            <option value="Prabumulih Selatan" {% if request.args.get('kecamatan') == 'Prabumulih Selatan' %}selected{% endif %}>Prabumulih Selatan</option>
+                            <option value="Cambai" {% if request.args.get('kecamatan') == 'Cambai' %}selected{% endif %}>Cambai</option>
+                            <option value="Rambang Kapak Tengah" {% if request.args.get('kecamatan') == 'Rambang Kapak Tengah' %}selected{% endif %}>Rambang Kapak Tengah</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn w-100" style="background-color: var(--army-green); color: white;">
+                            <i class="fas fa-search"></i> Filter
+                        </button>
+                    </div>
+                </div>
+                <div class="mt-2">
+                    <a href="{{ url_for('admin.properties') }}" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-redo"></i> Reset Filter
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Properties List -->
+    <div class="card" style="background-color: #ffffff; border: 1px solid var(--army-green-light);">
+        <div class="card-header" style="background-color: var(--army-green); border-bottom: 1px solid var(--army-green-light);">
+            <h5 class="text-white mb-0">
+                Daftar Properti 
+                <span class="badge bg-primary ms-2">{{ properties|length }}</span>
+            </h5>
+        </div>
+        <div class="card-body p-0">
+            {% if properties %}
+            <div class="table-responsive">
+                <table class="table table-hover mb-0" style="border-collapse: separate; border-spacing: 0;">
+                    <thead style="background-color: var(--army-green-light);">
+                        <tr>
+                            <th class="px-4 py-3 border-0" style="width: 80px;">Gambar</th>
+                            <th class="px-4 py-3 border-0" style="width: 35%;">Properti</th>
+                            <th class="px-4 py-3 border-0" style="width: 15%;">Luas</th>
+                            <th class="px-4 py-3 border-0" style="width: 12%;">Kamar</th>
+                            <th class="px-4 py-3 border-0" style="width: 15%;">Harga</th>
+                            <th class="px-4 py-3 border-0" style="width: 10%;">Status</th>
+                            <th class="px-4 py-3 border-0 text-center" style="width: 13%;">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for property in properties %}
+                        <tr style="border-bottom: 1px solid #e9ecef;">
+                            <td class="px-4 py-4 border-0">
+                                {% if property.image %}
+                                <img src="{{ url_for('static', filename='images/' + property.image) }}" 
+                                     alt="Property Image" 
+                                     class="rounded" 
+                                     style="width: 50px; height: 40px; object-fit: cover; border: 1px solid #dee2e6;">
+                                {% else %}
+                                <div class="bg-light rounded d-flex align-items-center justify-content-center" 
+                                     style="width: 50px; height: 40px; border: 1px solid #dee2e6;">
+                                    <i class="fas fa-image text-muted" style="font-size: 14px;"></i>
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-4 border-0">
+                                <div>
+                                    <h6 class="mb-1 text-dark fw-bold">{{ property.judul_properti or 'Rumah Subsidi' }}</h6>
+                                    <div class="small text-muted">
+                                        {{ property.alamat[:50] }}{% if property.alamat|length > 50 %}...{% endif %}
+                                    </div>
+                                    {% if property.kelurahan %}
+                                    <div class="small mt-1 text-secondary">{{ property.kelurahan }}</div>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 border-0">
+                                <div class="small">
+                                    <div class="mb-1">
+                                        <strong>{{ property.luas_tanah }}m²</strong>
+                                        <span class="text-muted">tanah</span>
+                                    </div>
+                                    <div>
+                                        <strong>{{ property.luas_bangunan }}m²</strong>
+                                        <span class="text-muted">bangunan</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 border-0">
+                                <div class="small">
+                                    <div class="mb-1">
+                                        <span class="badge" style="font-size: 10px; background-color: #6c757d; color: white;">{{ property.kamar_tidur }} KT</span>
+                                    </div>
+                                    <div>
+                                        <span class="badge" style="font-size: 10px; background-color: #718096; color: white;">{{ property.kamar_mandi }} KM</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 border-0">
+                                {% if property.harga %}
+                                <div class="text-dark small">
+                                    <strong>Rp {{ "{:,.0f}".format(property.harga) }}</strong>
+                                </div>
+                                {% else %}
+                                <span class="text-muted small">Tidak tersedia</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-4 border-0">
+                                <span class="badge bg-success small">
+                                    {{ property.status|default('Available') }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-4 border-0 text-center">
+                                <div class="d-flex justify-content-center gap-1">
+                                    <a href="{{ url_for('main.property_detail', property_id=property.id) }}" 
+                                       class="btn btn-primary btn-sm action-btn view" 
+                                       style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center;"
+                                       title="Lihat Detail">
+                                        <i class="fas fa-eye" style="font-size: 12px;"></i>
+                                    </a>
+                                    <a href="{{ url_for('admin.edit_property', property_id=property.id) }}" 
+                                       class="btn btn-warning btn-sm action-btn edit" 
+                                       style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center;"
+                                       title="Edit">
+                                        <i class="fas fa-edit" style="font-size: 12px;"></i>
+                                    </a>
+                                    <a href="{{ url_for('admin.delete_property', property_id=property.id) }}" 
+                                       class="btn btn-danger btn-sm action-btn delete" 
+                                       style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center;"
+                                       onclick="return confirm('Yakin hapus properti ini?')"
+                                       title="Hapus">
+                                        <i class="fas fa-trash" style="font-size: 12px;"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <div class="text-muted mb-3" style="font-size: 48px;">📋</div>
+                <h5 class="text-muted">Belum ada properti yang ditambahkan</h5>
+                <p class="text-muted">Klik tombol "Tambah Properti Baru" untuk memulai</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+    // Data kelurahan berdasarkan kecamatan
+    const kelurahanData = {
+        'Prabumulih Barat': ['Payu Putat', 'Patih Galung', 'Muntang Tapus', 'Gunung Kemala'],
+        'Prabumulih Timur': ['Sukajadi', 'Prabujaya', 'Tugu Kecil', 'Muara Dua', 'Karang Jaya', 'Karang Raja', 'Gunung Ibul'],
+        'Prabumulih Utara': ['Wonosari', 'Anak Petai', 'Mangga Besar', 'Pasar Prabumulih'],
+        'Prabumulih Selatan': ['Majasari', 'Sukaraja', 'Tanjung Raman'],
+        'Cambai': ['Sindur', 'Pangkul', 'Sungai Medang'],
+        'Rambang Kapak Tengah': ['Tanjung Rambang']
+    };
+
+    // Event listener untuk kecamatan di form tambah
+    document.addEventListener('DOMContentLoaded', function() {
+        const kecamatanAdd = document.getElementById('kecamatan_add');
+        const kelurahanAdd = document.getElementById('kelurahan_add');
+
+        if (kecamatanAdd && kelurahanAdd) {
+            kecamatanAdd.addEventListener('change', function() {
+                const selectedKecamatan = this.value;
+                kelurahanAdd.innerHTML = '<option value="">Pilih Kelurahan</option>';
+                
+                if (selectedKecamatan && kelurahanData[selectedKecamatan]) {
+                    kelurahanAdd.disabled = false;
+                    kelurahanData[selectedKecamatan].forEach(function(kelurahan) {
+                        const option = document.createElement('option');
+                        option.value = kelurahan;
+                        option.textContent = kelurahan;
+                        kelurahanAdd.appendChild(option);
+                    });
+                } else {
+                    kelurahanAdd.disabled = true;
+                    kelurahanAdd.innerHTML = '<option value="">Pilih Kecamatan Terlebih Dahulu</option>';
+                }
+            });
+        }
+    });
+
+    function toggleAddPropertyForm() {
+        const form = document.getElementById('addPropertyForm');
+        if (form.style.display === 'none' || form.style.display === '') {
+            form.style.display = 'block';
+            form.scrollIntoView({ behavior: 'smooth' });
+        } else {
+            form.style.display = 'none';
+        }
+    }
+
+    // Format harga otomatis
+    function formatNumber(input) {
+        // Ambil nilai dan hapus semua karakter non-digit
+        let value = input.value.replace(/\D/g, '');
+        
+        // Format dengan titik sebagai pemisah ribuan
+        let formatted = value.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        
+        // Update input yang terlihat
+        input.value = formatted;
+        
+        // Update hidden input dengan nilai asli (tanpa format)
+        document.getElementById('harga_raw').value = value;
+    }
+
+    // Event listener untuk input harga
+    document.addEventListener('DOMContentLoaded', function() {
+        const hargaInput = document.getElementById('harga_input');
+        if (hargaInput) {
+            hargaInput.addEventListener('input', function() {
+                formatNumber(this);
+            });
+            
+            // Submit form dengan nilai mentah
+            const form = hargaInput.closest('form');
+            form.addEventListener('submit', function(e) {
+                // Ganti nama field harga dengan nilai mentah
+                const rawValue = document.getElementById('harga_raw').value;
+                hargaInput.name = '';
+                document.getElementById('harga_raw').name = 'harga';
+            });
+        }
+    });
+    </script>
+</div>
+{% endblock %}

@@ -1,0 +1,204 @@
+<script>
+// Sidebar toggle function (defined globally)
+function toggleSidebar() {
+    const sidebar = document.querySelector('.sidebar');
+    const mainContent = document.querySelector('.main-content');
+    
+    if (sidebar && mainContent) {
+        sidebar.classList.toggle('collapsed');
+        mainContent.classList.toggle('expanded');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Sidebar toggle functionality
+    const sidebarToggle = document.getElementById('sidebarToggle');
+    const sidebar = document.querySelector('.sidebar');
+    const mainContent = document.querySelector('.main-content');
+
+    if (sidebarToggle) {
+        sidebarToggle.addEventListener('click', toggleSidebar);
+    }
+
+    // Navigation functionality
+    const navLinks = document.querySelectorAll('.sidebar .nav-link');
+
+    navLinks.forEach(link => {
+        link.addEventListener('click', function(e) {
+            const href = this.getAttribute('href');
+
+            // If it's an internal anchor link, handle it with JavaScript
+            if (href && href.startsWith('#')) {
+                e.preventDefault();
+
+                // Remove active class from all links
+                navLinks.forEach(l => l.classList.remove('active'));
+
+                // Add active class to clicked link
+                this.classList.add('active');
+
+                // Handle content switching (if we have multiple sections on same page)
+                const contentSections = document.querySelectorAll('.content-section');
+                contentSections.forEach(section => section.classList.remove('active'));
+
+                const targetId = href.substring(1);
+                const targetSection = document.getElementById(targetId);
+                if (targetSection) {
+                    targetSection.classList.add('active');
+                }
+            }
+            // Otherwise, let the link navigate normally
+        });
+    });
+
+    // Set active link based on current page
+    const currentPath = window.location.pathname;
+    navLinks.forEach(link => {
+        const linkPath = link.getAttribute('href');
+        if (linkPath && currentPath.includes(linkPath)) {
+            link.classList.add('active');
+        }
+    });
+});
+</script>
+
+<script>
+function showSection(sectionId) {
+    // Hide all sections
+    const sections = document.querySelectorAll('.content-section');
+    sections.forEach(section => section.classList.remove('active'));
+
+    // Show selected section
+    document.getElementById(sectionId).classList.add('active');
+
+    // Update nav links
+    const navLinks = document.querySelectorAll('.sidebar .nav-link');
+    navLinks.forEach(link => link.classList.remove('active'));
+
+    // Add active class to clicked link
+    event.target.closest('.nav-link').classList.add('active');
+}
+
+// Test prediction form
+const testPredictForm = document.getElementById('testPredictForm');
+if (testPredictForm) {
+    testPredictForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    const formData = {
+        luas_tanah: document.getElementById('test_luas_tanah').value,
+        luas_bangunan: document.getElementById('test_luas_bangunan').value,
+        kamar_tidur: document.getElementById('test_kamar_tidur').value,
+        kamar_mandi: document.getElementById('test_kamar_mandi').value,
+        carport: 1,
+        tahun_dibangun: 2020,
+        lantai: 1,
+        jenis_jalan: 'jalan_sedang',
+        kondisi: 'baik',
+        sertifikat: 'SHM'
+    };
+
+    fetch('/api/predict', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.prediction) {
+            document.getElementById('testPredictPrice').textContent = data.formatted;
+            document.getElementById('testPredictResult').style.display = 'block';
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+    });
+    });
+}
+
+// Base Price Management
+const loadCurrentSettings = document.getElementById('loadCurrentSettings');
+if (loadCurrentSettings) {
+    loadCurrentSettings.addEventListener('click', function() {
+    fetch('/admin/get_base_prices')
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            const prices = data.data;
+            document.getElementById('base_price_per_sqm_land').value = prices.base_price_per_sqm_land.toLocaleString();
+            document.getElementById('base_price_per_sqm_building').value = prices.base_price_per_sqm_building.toLocaleString();
+            document.getElementById('room_multiplier').value = prices.room_multiplier.toLocaleString();
+            document.getElementById('bathroom_multiplier').value = prices.bathroom_multiplier.toLocaleString();
+            
+            document.getElementById('condition_baru').value = prices.condition_multipliers.baru;
+            document.getElementById('condition_baik').value = prices.condition_multipliers.baik;
+            document.getElementById('condition_renovasi_ringan').value = prices.condition_multipliers.renovasi_ringan;
+            document.getElementById('condition_butuh_renovasi').value = prices.condition_multipliers.butuh_renovasi;
+        }
+    });
+    });
+}
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Pengaturan harga dasar berhasil disimpan!');
+        } else {
+            alert('Error: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Terjadi kesalahan saat menyimpan pengaturan.');
+    });
+    });
+}
+
+const calculateTest = document.getElementById('calculateTest');
+if (calculateTest) {
+    calculateTest.addEventListener('click', function() {
+    const testData = {
+        luas_tanah: 100,
+        luas_bangunan: 80,
+        kamar_tidur: 3,
+        kamar_mandi: 2,
+        kondisi: 'baik',
+        jenis_jalan: 'jalan_sedang',
+        sertifikat: 'hgb'
+    };
+    
+    fetch('/api/predict', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(testData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.prediction) {
+            document.getElementById('testCalculation').textContent = data.formatted;
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+    });
+    });
+}
+
+// Auto load current settings on page load
+document.addEventListener('DOMContentLoaded', function() {
+    const loadCurrentSettings = document.getElementById('loadCurrentSettings');
+    if (loadCurrentSettings) {
+        loadCurrentSettings.click();
+    }
+    
+    // Set dashboard as active section by default
+    const dashboardSection = document.getElementById('dashboard');
+    if (dashboardSection) {
+        dashboardSection.classList.add('active');
+    }
+});
+</script>
