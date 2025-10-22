@@ -1,21 +1,22 @@
 import re
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Any
 
 def extract_search_criteria(query: str) -> Dict[str, Any]:
     """
-    Extract search criteria from query using enhanced NLP patterns
-    Returns: Dict with extracted criteria
+    Extract search criteria from user query using enhanced NLP patterns.
+    Menggabungkan pola dari versi lengkap (luas tanah, kondisi, sertifikat, dll)
+    dengan daftar kelurahan dan kecamatan dari proyek utama.
     """
     query_lower = query.lower().strip()
     criteria = {}
 
-    # Normalize conversational patterns
+    # Normalisasi frasa umum
     query_lower = re.sub(r'\b(ada\s*ga|ada\s*tidak|ada\s*ngga|ada\s*enggak)\b', '', query_lower)
     query_lower = re.sub(r'\b(kalau|kalo|gimana|bagaimana|berapa)\b', '', query_lower)
     query_lower = re.sub(r'\b(rumah|properti|yang|dengan|punya|memiliki|untuk|saya|mau|ingin|cari|mencari|butuh)\b', ' ', query_lower)
     query_lower = query_lower.strip()
 
-    # Extract budget with improved patterns
+    # Budget (±30%)
     budget_patterns = [
         (r'(\d+)\s*jutaan', 1000000),
         (r'(\d+)\s*juta', 1000000),
@@ -31,11 +32,10 @@ def extract_search_criteria(query: str) -> Dict[str, Any]:
         if matches:
             budget = int(matches[0]) * multiplier
             criteria['budget'] = budget
-            # Flexible range ±30%
             criteria['budget_range'] = (budget * 0.7, budget * 1.3)
             break
 
-    # Extract bedroom count
+    # Jumlah kamar tidur
     room_patterns = [
         r'(\d+)\s*kamar\s*tidur',
         r'(\d+)\s*kt\b',
@@ -43,66 +43,123 @@ def extract_search_criteria(query: str) -> Dict[str, Any]:
         r'(\d+)\s*bedroom',
         r'(\d+)\s*kamar(?!\s*mandi)',
     ]
-
     for pattern in room_patterns:
         matches = re.findall(pattern, query_lower)
         if matches:
             criteria['kamar_tidur'] = int(matches[0])
             break
 
-    # Extract bathroom count
+    # Jumlah kamar mandi
     bathroom_patterns = [
         r'(\d+)\s*kamar\s*mandi',
         r'(\d+)\s*km\b',
         r'km\s*(\d+)',
         r'(\d+)\s*bathroom',
+        r'(\d+)\s*wc\b',
+        r'wc\s*(\d+)',
     ]
-
     for pattern in bathroom_patterns:
         matches = re.findall(pattern, query_lower)
         if matches:
             criteria['kamar_mandi'] = int(matches[0])
             break
 
-    # Extract location
+    # Luas tanah
+    luas_tanah_patterns = [
+        r'(\d+)\s*m2?\s*tanah',
+        r'tanah\s*(\d+)\s*m2?',
+        r'luas\s*tanah\s*(\d+)',
+        r'(\d+)\s*meter\s*tanah',
+    ]
+    for pattern in luas_tanah_patterns:
+        matches = re.findall(pattern, query_lower)
+        if matches:
+            criteria['min_luas_tanah'] = int(matches[0])
+            break
+
+    # Luas bangunan
+    luas_bangunan_patterns = [
+        r'(\d+)\s*m2?\s*bangunan',
+        r'bangunan\s*(\d+)\s*m2?',
+        r'luas\s*bangunan\s*(\d+)',
+        r'(\d+)\s*meter\s*bangunan',
+    ]
+    for pattern in luas_bangunan_patterns:
+        matches = re.findall(pattern, query_lower)
+        if matches:
+            criteria['min_luas_bangunan'] = int(matches[0])
+            break
+
+    # Carport / garasi
+    carport_patterns = [
+        r'(\d+)\s*carport',
+        r'carport\s*(\d+)',
+        r'(\d+)\s*garasi',
+        r'garasi\s*(\d+)',
+    ]
+    for pattern in carport_patterns:
+        matches = re.findall(pattern, query_lower)
+        if matches:
+            criteria['min_carport'] = int(matches[0])
+            break
+
+    # Kondisi rumah
+    if any(term in query_lower for term in ['baru', 'new', 'brand new']):
+        criteria['kondisi'] = 'baru'
+    elif any(term in query_lower for term in ['baik', 'good', 'bagus']):
+        criteria['kondisi'] = 'baik'
+    elif any(term in query_lower for term in ['renovasi', 'butuh renovasi']):
+        criteria['kondisi'] = 'butuh_renovasi'
+
+    # Sertifikat
+    if any(term in query_lower for term in ['shm', 'sertifikat hak milik']):
+        criteria['sertifikat'] = 'SHM'
+    elif any(term in query_lower for term in ['hgb', 'hak guna bangunan']):
+        criteria['sertifikat'] = 'HGB'
+
+    # Lokasi (kelurahan & kecamatan)
     kelurahan_list = [
         'majasari', 'sukaraja', 'gunung ibul', 'gunungibul', 'patih galung',
         'wonosari', 'gunung kemala', 'sukajadi', 'karang bindu', 'tanjung telang',
         'tanjung raman', 'cambai', 'muara dua', 'anak petai', 'pangkul', 
         'karang jaya', 'gunung ibul barat', 'mangga'
     ]
-
     kecamatan_list = [
-        'prabumulih selatan', 'prabumulih timur', 'prabumulih barat', 
+        'prabumulih selatan', 'prabumulih timur', 'prabumulih barat',
         'prabumulih utara', 'cambai', 'rambang kapak tengah'
     ]
 
-    # Check for kelurahan
     for kelurahan in kelurahan_list:
         if kelurahan in query_lower:
             criteria['kelurahan'] = kelurahan.replace('gunungibul', 'gunung ibul').title()
             break
 
-    # Check for kecamatan if no kelurahan found
     if 'kelurahan' not in criteria:
         for kecamatan in kecamatan_list:
             if kecamatan in query_lower:
                 criteria['kecamatan'] = kecamatan.title()
                 break
 
-    # Price preferences
+    # Preferensi harga
     if any(term in query_lower for term in ['murah', 'termurah', 'paling murah', 'cheap']):
         criteria['price_preference'] = 'low'
     elif any(term in query_lower for term in ['mahal', 'termahal', 'mewah', 'luxury']):
         criteria['price_preference'] = 'high'
 
+    # Preferensi ukuran
+    if any(term in query_lower for term in ['besar', 'luas', 'big', 'large']):
+        criteria['size_preference'] = 'large'
+    elif any(term in query_lower for term in ['kecil', 'small', 'compact']):
+        criteria['size_preference'] = 'small'
+
     return criteria
 
+
 def calculate_property_score(prop: Dict, criteria: Dict[str, Any]) -> float:
-    """Calculate relevance score for a property based on criteria"""
+    """Hitung skor relevansi properti terhadap kriteria pencarian."""
     score = 0.0
 
-    # Price scoring (40 points max)
+    # Harga
     if 'budget' in criteria:
         budget = criteria['budget']
         prop_price = prop.get('harga', 0)
@@ -117,7 +174,7 @@ def calculate_property_score(prop: Dict, criteria: Dict[str, Any]) -> float:
             elif price_diff_percent <= 0.8:
                 score += 10
 
-    # Bedroom scoring (25 points max)
+    # Kamar tidur
     if 'kamar_tidur' in criteria:
         prop_rooms = prop.get('kamar_tidur', 0)
         required_rooms = criteria['kamar_tidur']
@@ -126,7 +183,7 @@ def calculate_property_score(prop: Dict, criteria: Dict[str, Any]) -> float:
         elif abs(prop_rooms - required_rooms) == 1:
             score += 12
 
-    # Bathroom scoring (15 points max)
+    # Kamar mandi
     if 'kamar_mandi' in criteria:
         prop_bathrooms = prop.get('kamar_mandi', 0)
         required_bathrooms = criteria['kamar_mandi']
@@ -135,70 +192,103 @@ def calculate_property_score(prop: Dict, criteria: Dict[str, Any]) -> float:
         elif abs(prop_bathrooms - required_bathrooms) == 1:
             score += 7
 
-    # Location scoring (20 points max)
-    if 'kelurahan' in criteria:
-        prop_kelurahan = prop.get('kelurahan', '').lower().strip()
-        criteria_kelurahan = criteria['kelurahan'].lower().strip()
-        if prop_kelurahan == criteria_kelurahan or criteria_kelurahan in prop_kelurahan:
-            score += 20
+    # Luas tanah / bangunan
+    if 'min_luas_tanah' in criteria and prop.get('luas_tanah', 0) >= criteria['min_luas_tanah']:
+        score += 10
+    if 'min_luas_bangunan' in criteria and prop.get('luas_bangunan', 0) >= criteria['min_luas_bangunan']:
+        score += 10
 
-    if 'kecamatan' in criteria:
-        prop_kecamatan = prop.get('kecamatan', '').lower().strip()
-        criteria_kecamatan = criteria['kecamatan'].lower().strip()
-        if prop_kecamatan == criteria_kecamatan or criteria_kecamatan in prop_kecamatan:
-            score += 20
+    # Lokasi
+    if 'kelurahan' in criteria and prop.get('kelurahan', '').lower() == criteria['kelurahan'].lower():
+        score += 20
+    if 'kecamatan' in criteria and prop.get('kecamatan', '').lower() == criteria['kecamatan'].lower():
+        score += 15
+
+    # Kondisi & sertifikat
+    if 'kondisi' in criteria and criteria['kondisi'].lower() in prop.get('kondisi', '').lower():
+        score += 10
+    if 'sertifikat' in criteria and criteria['sertifikat'].lower() in prop.get('sertifikat', '').lower():
+        score += 10
 
     return score
 
+
 def filter_properties_strict(properties: List[Dict], criteria: Dict[str, Any]) -> List[Dict]:
-    """Apply scoring-based filtering for varied and relevant results"""
+    """
+    Filter properti dengan kombinasi filter keras dan sistem skor relevansi.
+    """
     if not criteria:
-        # No criteria - return all available properties sorted by date
         return [p for p in properties if p.get('status') == 'available']
 
-    # Calculate scores for all available properties
-    scored_properties = []
+    # --- FILTER KERAS TERLEBIH DAHULU ---
+    hard_filtered = []
     for prop in properties:
         if prop.get('status') != 'available':
             continue
 
-        score = calculate_property_score(prop, criteria)
+        # Lokasi prioritas tinggi
+        if 'kelurahan' in criteria and prop.get('kelurahan', '').lower() != criteria['kelurahan'].lower():
+            continue
+        if 'kecamatan' in criteria and prop.get('kecamatan', '').lower() != criteria['kecamatan'].lower():
+            continue
 
-        # Apply hard filters for budget range
-        passes_filter = True
+        # Jumlah kamar
+        if 'kamar_tidur' in criteria and prop.get('kamar_tidur', 0) != criteria['kamar_tidur']:
+            continue
+
+        # Budget keras
         if 'budget_range' in criteria:
-            prop_price = prop.get('harga', 0)
-            if prop_price > 0:
-                min_budget, max_budget = criteria['budget_range']
-                if prop_price < min_budget or prop_price > max_budget:
-                    passes_filter = False
+            min_b, max_b = criteria['budget_range']
+            harga = prop.get('harga', 0)
+            if harga < min_b or harga > max_b:
+                continue
 
-        # Include properties that either pass filters OR have a positive score
-        if passes_filter or score > 0:
-            scored_properties.append({
-                'property': prop,
-                'score': score
-            })
+        # Sertifikat & kondisi
+        if 'sertifikat' in criteria and criteria['sertifikat'].lower() not in prop.get('sertifikat', '').lower():
+            continue
+        if 'kondisi' in criteria and criteria['kondisi'].lower() not in prop.get('kondisi', '').lower():
+            continue
 
-    # Sort by score (highest first)
+        # Luas tanah & bangunan minimal
+        if 'min_luas_tanah' in criteria and prop.get('luas_tanah', 0) < criteria['min_luas_tanah']:
+            continue
+        if 'min_luas_bangunan' in criteria and prop.get('luas_bangunan', 0) < criteria['min_luas_bangunan']:
+            continue
+
+        hard_filtered.append(prop)
+
+    # Gunakan hasil keras kalau ada, agar cepat
+    base_properties = hard_filtered if len(hard_filtered) > 0 else [p for p in properties if p.get('status') == 'available']
+
+    # --- SCORING UNTUK URUTAN HASIL ---
+    scored_properties = []
+    for prop in base_properties:
+        score = calculate_property_score(prop, criteria)
+        if 'min_carport' in criteria and prop.get('carport', 0) < criteria['min_carport']:
+            continue
+        scored_properties.append({'property': prop, 'score': score})
+
     scored_properties.sort(key=lambda x: x['score'], reverse=True)
+    filtered = [x['property'] for x in scored_properties]
 
-    # Extract properties
-    filtered = [item['property'] for item in scored_properties]
-
-    # Apply price preference for final sorting
-    if 'price_preference' in criteria and len(filtered) > 0:
+    # --- SORTING TAMBAHAN BERDASARKAN PREFERENSI ---
+    if 'price_preference' in criteria:
         if criteria['price_preference'] == 'low':
-            # Sort by price ascending
             filtered.sort(key=lambda p: p.get('harga', float('inf')))
         elif criteria['price_preference'] == 'high':
-            # Sort by price descending
             filtered.sort(key=lambda p: p.get('harga', 0), reverse=True)
+
+    if 'size_preference' in criteria:
+        if criteria['size_preference'] == 'large':
+            filtered.sort(key=lambda p: p.get('luas_tanah', 0) + p.get('luas_bangunan', 0), reverse=True)
+        elif criteria['size_preference'] == 'small':
+            filtered.sort(key=lambda p: p.get('luas_tanah', 0) + p.get('luas_bangunan', 0))
 
     return filtered
 
+
 def is_property_related_query(query: str) -> bool:
-    """Check if query contains property-related keywords (enhanced)"""
+    """Cek apakah query berhubungan dengan properti."""
     property_keywords = [
         'rumah', 'juta', 'kamar', 'budget', 'luas', 'sekolah', 'hospital', 'pasar', 
         'properti', 'beli', 'cari', 'house', 'bedroom', 'bathroom', 'price', 'search',
@@ -207,11 +297,10 @@ def is_property_related_query(query: str) -> bool:
         'shm', 'hgb', 'tahun', 'dibangun', 'renovasi', 'mandi', 'tidur', 'ada',
         'di', 'daerah', 'wilayah', 'area', 'lokasi', 'kecamatan',
         'mencari', 'sedang', 'butuh', 'ingin', 'perlu', 'mau',
-        # Kelurahan keywords
+        # Kelurahan & Kecamatan keywords
         'majasari', 'sukaraja', 'gunung ibul', 'patih galung', 'wonosari',
         'gunung kemala', 'sukajadi', 'karang bindu', 'tanjung telang', 'tanjung raman',
         'cambai', 'muara dua', 'anak petai', 'pangkul', 'karang jaya', 'gunung ibul barat', 'mangga',
-        # Kecamatan keywords
         'prabumulih selatan', 'prabumulih timur', 'prabumulih barat', 
         'prabumulih utara', 'rambang kapak tengah'
     ]

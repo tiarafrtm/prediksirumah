@@ -1,13 +1,14 @@
 import json
 import os
-import time
-import random
 from typing import List, Dict, Optional
 from dotenv import load_dotenv
 from app.models import PropertyRepository
+from app.utils.search_utils import extract_search_criteria, filter_properties_strict, is_property_related_query
 
+# Load environment variables
 load_dotenv()
 
+# --- Gemini AI Integration ---
 try:
     from google import genai
     from google.genai import types
@@ -23,476 +24,187 @@ except Exception as e:
     client = None
     types = None
 
+
 class AIPropertySearch:
-    """AI-powered property search using Gemini for natural language understanding"""
+    """AI-powered property search with hybrid deterministic + AI filtering"""
 
     @staticmethod
     def search_properties(query: str) -> Dict:
         """
-        Search properties using AI to understand user queries
-        Returns: Dict with properties, explanation, and ai_powered flag
+        Search properties using hybrid deterministic + AI logic.
+        Returns: Dict with properties, explanation, and ai_powered flag.
         """
-        if not query.strip():
-            properties = PropertyRepository.load_properties()[:6]
+        query = query.strip()
+        if not query:
             return {
-                'properties': properties,
+                'properties': PropertyRepository.load_properties()[:6],
                 'explanation': 'Menampilkan beberapa properti terbaru.',
                 'ai_powered': False
             }
 
-        if not GEMINI_AVAILABLE or not client:
+        # Step 1: Load properties
+        properties = PropertyRepository.load_properties()
+
+        # Step 2: Extract search criteria
+        criteria = extract_search_criteria(query)
+
+        # Step 3: Pre-filter using deterministic scoring logic
+        pre_filtered = filter_properties_strict(properties, criteria)
+
+        # Step 4: Handle queries not related to property
+        if not is_property_related_query(query):
             return {
                 'properties': [],
-                'explanation': 'Sistem AI sedang tidak tersedia. Silakan hubungi admin.',
+                'explanation': 'Silakan berikan kriteria pencarian properti yang lebih spesifik, seperti budget, jumlah kamar, luas tanah, atau lokasi yang diinginkan.',
                 'ai_powered': False
             }
 
-        all_properties = PropertyRepository.load_properties()
-        available_properties = [p for p in all_properties if p.get('status') == 'available']
+        # Step 5: Try AI refinement (if available)
+        if GEMINI_AVAILABLE and client and len(pre_filtered) > 0:
+            try:
+                ai_result = AIPropertySearch._get_ai_recommendations(query, pre_filtered)
+                if ai_result:
+                    return ai_result
+            except Exception as e:
+                print(f"[AI Error] AI filtering failed: {e}")
 
-        if not available_properties:
+        # Step 6: Fallback deterministic explanation
+        if len(pre_filtered) == 0:
             return {
                 'properties': [],
-                'explanation': 'Tidak ada properti yang tersedia saat ini.',
+                'explanation': 'Tidak ditemukan properti yang cocok dengan kriteria Anda.',
                 'ai_powered': False
             }
 
-        try:
-            criteria = AIPropertySearch._extract_criteria_with_ai(query, available_properties)
-            print(f"AI Extracted criteria: {criteria}")
+        explanation_parts = []
+        if 'kelurahan' in criteria:
+            explanation_parts.append(f"di daerah {criteria['kelurahan']}")
+        elif 'kecamatan' in criteria:
+            explanation_parts.append(f"di wilayah {criteria['kecamatan']}")
+        if 'budget' in criteria:
+            explanation_parts.append(f"dengan budget sekitar Rp {criteria['budget']:,}")
+        if 'kamar_tidur' in criteria:
+            explanation_parts.append(f"dengan {criteria['kamar_tidur']} kamar tidur")
 
-            filtered_properties = AIPropertySearch._filter_properties_with_criteria(
-                available_properties, criteria
-            )
-            print(f"Filtered results: {len(filtered_properties)} properties")
+        explanation = "Ditemukan {} properti {}.".format(
+            len(pre_filtered), " ".join(explanation_parts) if explanation_parts else "yang sesuai dengan kriteria Anda"
+        )
 
-            if filtered_properties:
-                result_count = min(len(filtered_properties), 6)
-                explanation = AIPropertySearch._generate_explanation(criteria, len(filtered_properties))
-
-                return {
-                    'properties': filtered_properties[:result_count],
-                    'explanation': explanation,
-                    'ai_powered': True
-                }
-            else:
-                return {
-                    'properties': [],
-                    'explanation': 'Tidak ada properti yang sesuai dengan kriteria Anda. Coba ubah kriteria pencarian.',
-                    'ai_powered': True
-                }
-
-        except Exception as e:
-            import traceback
-            print(f"AI Search error: {str(e)}")
-            print(f"Traceback: {traceback.format_exc()}")
-            return {
-                'properties': available_properties[:6],
-                'explanation': f'Terjadi kesalahan dalam pencarian. Menampilkan beberapa properti yang tersedia.',
-                'ai_powered': False
-            }
-
-    @staticmethod
-    def _extract_criteria_with_ai(query: str, properties: List[Dict]) -> Dict:
-        """Use Gemini AI to extract search criteria from natural language query"""
-        
-        prices = [p.get('harga') for p in properties if p.get('harga') is not None and p.get('harga') > 0]
-        
-        property_schema = {
-            "fields": [
-                "judul_properti", "kelurahan", "kecamatan", "alamat", "deskripsi",
-                "luas_tanah", "luas_bangunan", "kamar_tidur", "kamar_mandi", "carport",
-                "tahun_dibangun", "lantai", "harga", "jarak_sekolah", "jarak_rs", "jarak_pasar",
-                "jenis_jalan", "kondisi", "sertifikat"
-            ],
-            "sample_locations": {
-                "kelurahan": ["Sukaraja", "Majasari", "Gunung Ibul", "Patih Galung", "Wonosari", 
-                             "Gunung Kemala", "Sukajadi", "Karang Bindu", "Tanjung Telang", 
-                             "Tanjung Raman", "Cambai", "Muara Dua", "Anak Petai", "Pangkul",
-                             "Karang Jaya", "Gunung Ibul Barat", "Mangga"],
-                "kecamatan": ["Prabumulih Selatan", "Prabumulih Timur", "Prabumulih Barat",
-                             "Prabumulih Utara", "Cambai", "Rambang Kapak Tengah"]
-            },
-            "price_range": {
-                "min": min(prices) if prices else 0,
-                "max": max(prices) if prices else 0,
-                "avg": sum(prices) / len(prices) if prices else 0
-            }
+        return {
+            'properties': pre_filtered[:5],
+            'explanation': explanation,
+            'ai_powered': False
         }
 
-        prompt = f"""Anda adalah asisten AI untuk sistem pencarian properti rumah. Tugas Anda adalah menganalisis pertanyaan pengguna dan mengekstrak kriteria pencarian.
+    # -------------------------------------------------------
 
-Database Properties memiliki field berikut:
-{json.dumps(property_schema['fields'], indent=2)}
+    @staticmethod
+    def _get_ai_recommendations(query: str, filtered_properties: List[Dict]) -> Optional[Dict]:
+        """Gunakan Gemini AI untuk memilih properti terbaik dari hasil yang sudah difilter."""
+        if not filtered_properties:
+            return None
 
-Lokasi yang tersedia:
-Kelurahan: {', '.join(property_schema['sample_locations']['kelurahan'])}
-Kecamatan: {', '.join(property_schema['sample_locations']['kecamatan'])}
+        # Ringkasan properti untuk konteks AI
+        property_context = []
+        for i, prop in enumerate(filtered_properties):
+            context_item = {
+                'index': i,
+                'alamat': prop.get('alamat', 'N/A'),
+                'harga': prop.get('harga', 0),
+                'kamar_tidur': prop.get('kamar_tidur', 0),
+                'kamar_mandi': prop.get('kamar_mandi', 0),
+                'luas_tanah': prop.get('luas_tanah', 0),
+                'luas_bangunan': prop.get('luas_bangunan', 0),
+                'sertifikat': prop.get('sertifikat', 'Tidak diketahui'),
+                'kondisi': prop.get('kondisi', 'Tidak diketahui')
+            }
+            property_context.append(context_item)
 
-Range Harga:
-- Minimum: Rp {property_schema['price_range']['min']:,.0f}
-- Maximum: Rp {property_schema['price_range']['max']:,.0f}
-- Rata-rata: Rp {property_schema['price_range']['avg']:,.0f}
+        system_prompt = f"""Anda adalah asisten properti cerdas yang membantu memilih properti TERBAIK dari daftar berikut:
 
-Pertanyaan pengguna: "{query}"
+Properti yang tersedia:
+{json.dumps(property_context, indent=2)}
 
-Ekstrak kriteria pencarian dari pertanyaan di atas dan berikan dalam format JSON berikut:
+Query pengguna: "{query}"
+
+TUGAS:
+Pilih maksimal 3 properti TERBAIK dari list di atas yang paling sesuai dengan query.
+
+ATURAN:
+- HANYA pilih dari index yang diberikan (0 sampai {len(filtered_properties)-1})
+- Jika query menyebut "murah" → pilih harga terendah
+- Jika query menyebut "besar" → pilih luas terbesar
+- Jika query menyebut "baru" → pilih kondisi 'baru'
+- Jika tidak ada preferensi → pilih 2-3 yang paling representatif
+
+Format balasan WAJIB JSON murni:
 {{
-  "budget_min": <angka atau null>,
-  "budget_max": <angka atau null>,
-  "kamar_tidur": <angka atau null>,
-  "kamar_mandi": <angka atau null>,
-  "kelurahan": <string atau null>,
-  "kecamatan": <string atau null>,
-  "luas_tanah_min": <angka atau null>,
-  "luas_tanah_max": <angka atau null>,
-  "luas_bangunan_min": <angka atau null>,
-  "luas_bangunan_max": <angka atau null>,
-  "kondisi": <"baik" atau "sedang" atau "kurang" atau null>,
-  "sertifikat": <"SHM" atau "HGB" atau null>,
-  "carport": <angka atau null>,
-  "jarak_sekolah_max": <angka dalam meter atau null>,
-  "jarak_rs_max": <angka dalam meter atau null>,
-  "jarak_pasar_max": <angka dalam meter atau null>,
-  "price_preference": <"low" untuk murah, "high" untuk mahal, atau null>,
-  "search_keywords": [<array kata kunci dari deskripsi/alamat yang dicari>]
-}}
+  "property_indices": [0, 1, 2],
+  "explanation": "Penjelasan singkat mengapa properti ini cocok"
+}}"""
 
-Panduan:
-- Jika pengguna menyebut "200 jutaan" atau "200 juta", set budget_min=140000000, budget_max=260000000 (±30%)
-- Jika pengguna menyebut "milyar" atau "M", kalikan dengan 1000000000
-- Jika pengguna menyebut lokasi spesifik, cari di kelurahan/kecamatan
-- Jika pengguna menyebut "dekat sekolah/rumah sakit/pasar", set jarak maksimal (contoh: 1000 meter)
-- Jika pengguna minta "murah" atau "termurah", set price_preference="low"
-- Jika pengguna minta "mewah" atau "mahal", set price_preference="high"
-- PENTING untuk luas tanah/bangunan:
-  * Jika pengguna menyebut "luas bangunan 100m" atau "LB 100", set luas_bangunan_min=100, luas_bangunan_max=100 (exact match)
-  * Jika pengguna menyebut "luas tanah minimal 200m" atau "LT min 200", set luas_tanah_min=200
-  * Jika pengguna menyebut "luas bangunan 100-150m", set luas_bangunan_min=100, luas_bangunan_max=150
-  * Jika hanya menyebut angka luas tanpa kata "minimal", anggap sebagai exact match (±10%)
-- Ekstrak kata kunci penting untuk mencari di deskripsi/alamat (contoh: "citymall", "dekat", dll)
+        try:
+            response = client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=[types.Content(role="user", parts=[types.Part(text=system_prompt)])]
+            )
 
-Hanya berikan JSON, tanpa penjelasan tambahan."""
+            if response.text:
+                ai_result = json.loads(response.text.strip())
+                selected_indices = ai_result.get('property_indices', [])
+                explanation = ai_result.get('explanation', 'Beberapa properti paling sesuai dengan preferensi Anda.')
 
-        max_retries = 3
-        base_delay = 1
-        
-        for attempt in range(max_retries):
-            try:
-                response = client.models.generate_content(
-                    model="gemini-2.0-flash-exp",
-                    contents=prompt
-                )
-                
-                response_text = response.text.strip()
-                
-                if response_text.startswith('```json'):
-                    response_text = response_text[7:]
-                if response_text.startswith('```'):
-                    response_text = response_text[3:]
-                if response_text.endswith('```'):
-                    response_text = response_text[:-3]
-                
-                response_text = response_text.strip()
-                
-                criteria = json.loads(response_text)
-                return criteria
+                selected_properties = []
+                for idx in selected_indices:
+                    if 0 <= idx < len(filtered_properties):
+                        selected_properties.append(filtered_properties[idx])
 
-            except Exception as e:
-                error_msg = str(e).lower()
-                if ('503' in str(e) or 'overloaded' in error_msg or 'unavailable' in error_msg) and attempt < max_retries - 1:
-                    wait_time = min(base_delay * (2 ** attempt), 32)
-                    jitter = random.uniform(0, 1)
-                    sleep_time = wait_time + jitter
-                    print(f"Gemini API overloaded (503). Retry {attempt + 1}/{max_retries} in {sleep_time:.1f}s...")
-                    time.sleep(sleep_time)
-                elif attempt == max_retries - 1:
-                    print(f"Error extracting criteria with AI after {max_retries} retries: {str(e)}")
-                    return {}
-                else:
-                    print(f"Error extracting criteria with AI: {str(e)}")
-                    return {}
+                if selected_properties:
+                    return {
+                        'properties': selected_properties,
+                        'explanation': explanation,
+                        'ai_powered': True
+                    }
+        except (json.JSONDecodeError, Exception) as e:
+            print(f"[AI Error] Failed to parse AI response: {e}")
 
-    @staticmethod
-    def _filter_properties_with_criteria(properties: List[Dict], criteria: Dict) -> List[Dict]:
-        """Filter and score properties based on AI-extracted criteria"""
-        
-        if not criteria:
-            return properties
+        return None
 
-        scored_properties = []
 
-        for prop in properties:
-            score = 0.0
-            passes_hard_filters = True
-
-            if criteria.get('budget_min') is not None and criteria.get('budget_max') is not None:
-                prop_price = prop.get('harga')
-                if prop_price is None or prop_price <= 0:
-                    passes_hard_filters = False
-                elif prop_price < criteria['budget_min'] or prop_price > criteria['budget_max']:
-                    passes_hard_filters = False
-                else:
-                    budget_center = (criteria['budget_min'] + criteria['budget_max']) / 2
-                    price_diff = abs(prop_price - budget_center) / budget_center
-                    if price_diff <= 0.1:
-                        score += 40
-                    elif price_diff <= 0.3:
-                        score += 30
-                    elif price_diff <= 0.5:
-                        score += 20
-                    else:
-                        score += 10
-
-            if criteria.get('kamar_tidur') is not None:
-                prop_rooms = prop.get('kamar_tidur', 0)
-                required_rooms = criteria['kamar_tidur']
-                if prop_rooms == required_rooms:
-                    score += 25
-                elif abs(prop_rooms - required_rooms) == 1:
-                    score += 12
-
-            if criteria.get('kamar_mandi') is not None:
-                prop_bathrooms = prop.get('kamar_mandi', 0)
-                required_bathrooms = criteria['kamar_mandi']
-                if prop_bathrooms == required_bathrooms:
-                    score += 15
-                elif abs(prop_bathrooms - required_bathrooms) == 1:
-                    score += 7
-
-            if criteria.get('kelurahan'):
-                prop_kelurahan = prop.get('kelurahan', '').lower().strip()
-                criteria_kelurahan = criteria['kelurahan'].lower().strip()
-                if criteria_kelurahan in prop_kelurahan or prop_kelurahan in criteria_kelurahan:
-                    score += 20
-
-            if criteria.get('kecamatan'):
-                prop_kecamatan = prop.get('kecamatan', '').lower().strip()
-                criteria_kecamatan = criteria['kecamatan'].lower().strip()
-                if criteria_kecamatan in prop_kecamatan or prop_kecamatan in criteria_kecamatan:
-                    score += 20
-
-            # Luas tanah filtering with hard filter support
-            if criteria.get('luas_tanah_min') is not None or criteria.get('luas_tanah_max') is not None:
-                prop_luas_tanah = prop.get('luas_tanah', 0)
-                lt_min = criteria.get('luas_tanah_min')
-                lt_max = criteria.get('luas_tanah_max')
-                
-                # Hard filter: exclude properties outside the range
-                if lt_min is not None and prop_luas_tanah < lt_min:
-                    passes_hard_filters = False
-                elif lt_max is not None and prop_luas_tanah > lt_max:
-                    passes_hard_filters = False
-                else:
-                    # Score based on how well it matches
-                    if lt_min is not None and lt_max is not None:
-                        # Range specified or exact match
-                        target_center = (lt_min + lt_max) / 2
-                        if prop_luas_tanah >= lt_min and prop_luas_tanah <= lt_max:
-                            # Within range - higher score if closer to center
-                            diff_from_center = abs(prop_luas_tanah - target_center) / target_center if target_center > 0 else 0
-                            if diff_from_center <= 0.1:
-                                score += 35  # Very close to target
-                            elif diff_from_center <= 0.3:
-                                score += 25
-                            else:
-                                score += 15
-                    elif lt_min is not None:
-                        # Only min specified - score higher for properties just above minimum
-                        excess = (prop_luas_tanah - lt_min) / lt_min if lt_min > 0 else 0
-                        if excess <= 0.2:  # Within 20% of minimum
-                            score += 25
-                        elif excess <= 0.5:  # Within 50% of minimum
-                            score += 15
-                        else:
-                            score += 10
-
-            # Luas bangunan filtering with hard filter support
-            if criteria.get('luas_bangunan_min') is not None or criteria.get('luas_bangunan_max') is not None:
-                prop_luas_bangunan = prop.get('luas_bangunan', 0)
-                lb_min = criteria.get('luas_bangunan_min')
-                lb_max = criteria.get('luas_bangunan_max')
-                
-                # Hard filter: exclude properties outside the range
-                if lb_min is not None and prop_luas_bangunan < lb_min:
-                    passes_hard_filters = False
-                elif lb_max is not None and prop_luas_bangunan > lb_max:
-                    passes_hard_filters = False
-                else:
-                    # Score based on how well it matches
-                    if lb_min is not None and lb_max is not None:
-                        # Range specified or exact match
-                        target_center = (lb_min + lb_max) / 2
-                        if prop_luas_bangunan >= lb_min and prop_luas_bangunan <= lb_max:
-                            # Within range - higher score if closer to center
-                            diff_from_center = abs(prop_luas_bangunan - target_center) / target_center if target_center > 0 else 0
-                            if diff_from_center <= 0.1:
-                                score += 35  # Very close to target
-                            elif diff_from_center <= 0.3:
-                                score += 25
-                            else:
-                                score += 15
-                    elif lb_min is not None:
-                        # Only min specified - score higher for properties just above minimum
-                        excess = (prop_luas_bangunan - lb_min) / lb_min if lb_min > 0 else 0
-                        if excess <= 0.2:  # Within 20% of minimum
-                            score += 25
-                        elif excess <= 0.5:  # Within 50% of minimum
-                            score += 15
-                        else:
-                            score += 10
-
-            if criteria.get('kondisi'):
-                if prop.get('kondisi', '').lower() == criteria['kondisi'].lower():
-                    score += 10
-
-            if criteria.get('sertifikat'):
-                if prop.get('sertifikat', '').upper() == criteria['sertifikat'].upper():
-                    score += 10
-
-            if criteria.get('carport') is not None:
-                if prop.get('carport', 0) >= criteria['carport']:
-                    score += 5
-
-            if criteria.get('jarak_sekolah_max') is not None:
-                prop_jarak = prop.get('jarak_sekolah', 999999)
-                if prop_jarak <= criteria['jarak_sekolah_max']:
-                    score += 10
-
-            if criteria.get('jarak_rs_max') is not None:
-                prop_jarak = prop.get('jarak_rs', 999999)
-                if prop_jarak <= criteria['jarak_rs_max']:
-                    score += 10
-
-            if criteria.get('jarak_pasar_max') is not None:
-                prop_jarak = prop.get('jarak_pasar', 999999)
-                if prop_jarak <= criteria['jarak_pasar_max']:
-                    score += 10
-
-            if criteria.get('search_keywords'):
-                keywords = criteria['search_keywords']
-                prop_text = f"{prop.get('judul_properti', '')} {prop.get('deskripsi', '')} {prop.get('alamat', '')}".lower()
-                for keyword in keywords:
-                    if keyword.lower() in prop_text:
-                        score += 15
-
-            # Only include properties that pass hard filters
-            if passes_hard_filters:
-                scored_properties.append({
-                    'property': prop,
-                    'score': score
-                })
-
-        scored_properties.sort(key=lambda x: x['score'], reverse=True)
-        filtered = [item['property'] for item in scored_properties]
-
-        if criteria.get('price_preference'):
-            if criteria['price_preference'] == 'low':
-                filtered.sort(key=lambda p: p['harga'] if p.get('harga') is not None else float('inf'))
-            elif criteria['price_preference'] == 'high':
-                filtered.sort(key=lambda p: p['harga'] if p.get('harga') is not None else 0, reverse=True)
-
-        return filtered
-
-    @staticmethod
-    def _generate_explanation(criteria: Dict, total_found: int) -> str:
-        """Generate human-friendly explanation based on AI-extracted criteria"""
-        parts = []
-
-        if criteria.get('budget_min') and criteria.get('budget_max'):
-            avg_budget = (criteria['budget_min'] + criteria['budget_max']) / 2
-            parts.append(f"budget sekitar Rp {avg_budget:,.0f}".replace(',', '.'))
-
-        # Luas tanah explanation
-        if criteria.get('luas_tanah_min') is not None or criteria.get('luas_tanah_max') is not None:
-            lt_min = criteria.get('luas_tanah_min')
-            lt_max = criteria.get('luas_tanah_max')
-            if lt_min is not None and lt_max is not None:
-                if lt_min == lt_max:
-                    parts.append(f"luas tanah {lt_min}m²")
-                else:
-                    parts.append(f"luas tanah {lt_min}-{lt_max}m²")
-            elif lt_min is not None:
-                parts.append(f"luas tanah minimal {lt_min}m²")
-            elif lt_max is not None:
-                parts.append(f"luas tanah maksimal {lt_max}m²")
-
-        # Luas bangunan explanation
-        if criteria.get('luas_bangunan_min') is not None or criteria.get('luas_bangunan_max') is not None:
-            lb_min = criteria.get('luas_bangunan_min')
-            lb_max = criteria.get('luas_bangunan_max')
-            if lb_min is not None and lb_max is not None:
-                if lb_min == lb_max:
-                    parts.append(f"luas bangunan {lb_min}m²")
-                else:
-                    parts.append(f"luas bangunan {lb_min}-{lb_max}m²")
-            elif lb_min is not None:
-                parts.append(f"luas bangunan minimal {lb_min}m²")
-            elif lb_max is not None:
-                parts.append(f"luas bangunan maksimal {lb_max}m²")
-
-        if criteria.get('kamar_tidur'):
-            parts.append(f"{criteria['kamar_tidur']} kamar tidur")
-
-        if criteria.get('kamar_mandi'):
-            parts.append(f"{criteria['kamar_mandi']} kamar mandi")
-
-        if criteria.get('kelurahan'):
-            parts.append(f"di kelurahan {criteria['kelurahan']}")
-        elif criteria.get('kecamatan'):
-            parts.append(f"di kecamatan {criteria['kecamatan']}")
-
-        if criteria.get('kondisi'):
-            parts.append(f"kondisi {criteria['kondisi']}")
-
-        if criteria.get('jarak_sekolah_max'):
-            parts.append(f"dekat sekolah (< {criteria['jarak_sekolah_max']}m)")
-
-        if criteria.get('search_keywords'):
-            keywords_str = ', '.join(criteria['search_keywords'][:3])
-            parts.append(f"dengan: {keywords_str}")
-
-        if parts:
-            criteria_text = ", ".join(parts)
-            return f"Ditemukan {total_found} properti dengan {criteria_text}. Menampilkan {min(total_found, 6)} properti terbaik."
-        else:
-            return f"Ditemukan {total_found} properti berdasarkan pencarian Anda. Menampilkan {min(total_found, 6)} properti teratas."
-
+# -------------------------------------------------------
 
 def gemini_chat_response(message: str, context: Optional[str] = None) -> str:
-    """Generate chatbot response using Gemini AI"""
+    """Chatbot percakapan berbasis Gemini AI."""
     if not GEMINI_AVAILABLE or not client:
         return "Maaf, layanan chatbot AI sedang tidak tersedia. Silakan hubungi admin untuk mengkonfigurasi GEMINI_API_KEY."
 
     try:
         properties = PropertyRepository.load_properties()
-        property_context = f"Available properties count: {len(properties)}"
+        property_context = f"Terdapat {len(properties)} properti dalam database."
         if properties:
             prices = [float(p.get('harga', 0)) for p in properties if p.get('harga')]
             if prices:
                 avg_price = sum(prices) / len(prices)
-                property_context += f", Average price: Rp {avg_price:,.0f}"
+                property_context += f" Harga rata-rata sekitar Rp {avg_price:,.0f}"
 
-        system_prompt = f"""You are a helpful real estate assistant for a property recommendation system. 
-        Context: {property_context}
+        system_prompt = f"""Anda adalah asisten properti pintar yang membantu pengguna mencari, menilai, dan memahami properti.
+Konteks: {property_context}
 
-        Help users with:
-        - Property searches and recommendations
-        - Price predictions and market analysis
-        - Location and facility information
-        - Answering questions about property features
-
-        Be friendly, informative, and helpful. Respond in Bahasa Indonesia when appropriate."""
+Tugas Anda:
+- Membantu pencarian dan rekomendasi properti
+- Menjelaskan kisaran harga dan lokasi
+- Memberikan insight pasar properti
+- Jawab dengan sopan dan informatif dalam Bahasa Indonesia."""
 
         response = client.models.generate_content(
-            model="gemini-2.0-flash-exp",
+            model="gemini-2.5-flash",
             contents=[
-                types.Content(role="user", parts=[types.Part(text=f"{system_prompt}\n\nUser question: {message}")])
+                types.Content(role="user", parts=[types.Part(text=f"{system_prompt}\n\nPertanyaan pengguna: {message}")])
             ]
         )
 
         return response.text if response.text else "Maaf, saya tidak dapat memproses pertanyaan Anda saat ini."
 
     except Exception as e:
-        print(f"Gemini chat error: {str(e)}")
-        return "Maaf, terjadi kesalahan pada sistem chat. Silakan coba lagi."
+        print(f"[Chat Error] {e}")
+        return "Maaf, terjadi kesalahan pada sistem chatbot. Silakan coba lagi."
